@@ -109,6 +109,8 @@ main{display:grid;gap:20px}
 .rb button:hover{color:var(--ink);background:var(--soft)}
 .rb button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .range .rd{font-size:13px;color:var(--mute)}
+#ysel{width:auto;min-width:130px;margin:0;font-weight:600;border-radius:12px;min-height:46px}
+#ysel.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
 .kpis div:first-child{background:var(--c1);border-color:var(--c1);color:#fff}
@@ -131,6 +133,7 @@ main{display:grid;gap:20px}
 <div class="range" id="range">
   <span class="rl">기간</span>
   <div class="rb"><button data-y="1">1년</button><button data-y="3">3년</button><button data-y="5">5년</button><button data-y="10">10년</button><button data-y="2007">2007~</button><button data-y="2001">전체 (2001~)</button></div>
+  <select id="ysel" aria-label="한 해만 보기"><option value="">연도 선택</option></select>
   <span class="rd" id="rangeTxt"></span>
 </div>
 <div class="kpis" id="kpis">
@@ -161,7 +164,7 @@ tr.me td:first-child{border-radius:8px 0 0 8px}tr.me td:last-child{border-radius
 </style>
 <section class="card panel">
   <div class="ph"><h2>같은 기간 비교</h2></div>
-  <div class="scroll"><table id="tCmp"><thead><tr><th>계좌</th><th>CAGR</th><th>MDD</th><th>칼마</th><th>마틴</th><th>최악 연도</th><th>손실 연도</th><th>최장 언더워터</th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll"><table id="tCmp"><thead><tr><th>계좌</th><th id="thRet">CAGR</th><th>MDD</th><th>칼마</th><th>마틴</th><th>최악 연도</th><th>손실 연도</th><th>최장 언더워터</th></tr></thead><tbody></tbody></table></div>
   <p class="note">마틴 = CAGR ÷ 궤양지수(고점 대비 낙폭 제곱 평균의 제곱근). 보유 비교는 이자·수수료 없이 종가로만 계산.</p>
 </section>
 
@@ -173,7 +176,7 @@ tr.me td:first-child{border-radius:8px 0 0 8px}tr.me td:last-child{border-radius
 .now .note{grid-column:1/-1;background:none;padding:0}
 @media(max-width:760px){.now{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="card panel">
+<section class="card panel" id="nowSec">
   <div class="ph"><h2>지금 상태</h2></div>
   <div class="now" id="now"><div><b>–</b><span></span></div><div><b>–</b><span></span></div><div><b>–</b><span></span></div></div>
 </section>
@@ -188,11 +191,12 @@ tr.me td:first-child{border-radius:8px 0 0 8px}tr.me td:last-child{border-radius
 .yt.up{background:color-mix(in srgb,var(--pos) var(--a),var(--card));border-color:color-mix(in srgb,var(--pos) 30%,var(--line))}
 .yt.dn{background:color-mix(in srgb,var(--neg) var(--a),var(--card));border-color:color-mix(in srgb,var(--neg) 35%,var(--line))}
 .yt.up .r{color:var(--pos)}.yt.dn .r{color:var(--neg)}
+.yg.mo{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:1200px){.yg.mo{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:640px){.yg.mo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ysum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:0 0 12px}
 .ysum b{color:var(--ink)}
 </style>
 <section class="card panel">
-  <div class="ph"><h2>연도별 수익률 · 연중 MDD</h2></div>
+  <div class="ph"><h2 id="ygTitle">연도별 수익률 · 연중 MDD</h2></div>
   <div class="ysum" id="ysum"></div>
   <div class="yg" id="yg"></div>
   <p class="note">연중 MDD는 전년 말 자산을 시작점으로 그해 안에서 잰 최대 낙폭. * 표시는 일부 기간. 15거래일이 안 되는 자투리 해는 뺐다. 칸 아래 작은 글씨는 같은 해 각 계좌와 QQQ 수익률.</p>
@@ -259,6 +263,8 @@ async function load() {
   const ci = dates.map((_, i) => i).filter(i => usd[i] != null && qq[i] != null);
   const PC = { dates: ci.map(i => dates[i]), usd: ci.map(i => usd[i]), qqq: ci.map(i => qq[i]) };
   DATA = { dates, tq, usd, qf, qneg, PC };
+  const y1 = +dates[dates.length - 1].slice(0, 4);
+  for (let y = y1; y >= 2001; y--) $('ysel').insertAdjacentHTML('beforeend', `<option value="${y}">${y}년</option>`);
   $('end').max = dates[dates.length - 1]; if (!$('end').value) $('end').value = dates[dates.length - 1];
 }
 
@@ -277,6 +283,25 @@ function hold(arr, dates, s, e) {
   return out;
 }
 
+function monthly(eq) {
+  const by = new Map(); for (const e of eq.slice(1)) { const m = e.d.slice(0, 7); if (!by.has(m)) by.set(m, []); by.get(m).push(e.eq); }
+  let prev = eq[0].eq; const out = [];
+  for (const [m, v] of by) { let pk = prev, md = 0; for (const x of v) { pk = Math.max(pk, x); md = Math.min(md, x / pk - 1); } out.push({ m, ret: v[v.length - 1] / prev - 1, mdd: md }); prev = v[v.length - 1]; }
+  return out;
+}
+function renderMonths(R, b, c, l, q) {
+  const mb = monthly(b), mc = new Map(monthly(c).map(x => [x.m, x.ret])), ml = new Map(monthly(l).map(x => [x.m, x.ret])), mq = new Map(monthly(q).map(x => [x.m, x.ret]));
+  $('ygTitle').textContent = `${R.Y}년 월별 수익률 · 월중 MDD`;
+  const mx = Math.max(.01, ...mb.map(x => Math.abs(x.ret))), f = v => v == null ? '–' : sgn(v, 1);
+  $('yg').innerHTML = mb.map(x => {
+    const up = x.ret >= 0, a = (6 + Math.min(1, Math.abs(x.ret) / mx) * 22).toFixed(0) + '%';
+    return `<div class="yt ${up ? 'up' : 'dn'}" style="--a:${a}"><div class="y">${+x.m.slice(5)}월</div><div class="r">${sgn(x.ret)}</div><div class="m">MDD ${pct(x.mdd)}</div><div class="s"><span>USD</span>${f(mc.get(x.m))}<span>TQQQ</span>${f(ml.get(x.m))}<span>QQQ</span>${f(mq.get(x.m))}</div></div>`;
+  }).join('');
+  const pos = mb.filter(x => x.ret >= 0).length, best = mb.reduce((p, x) => x.ret > p.ret ? x : p), worst = mb.reduce((p, x) => x.ret < p.ret ? x : p), dmin = mb.reduce((p, x) => x.mdd < p.mdd ? x : p);
+  const mo = x => +x.m.slice(5) + '월';
+  $('ysum').innerHTML = `<span>플러스 <b class="pos">${pos}</b> / ${mb.length}개월</span><span>최고 <b class="pos">${mo(best)} ${sgn(best.ret)}</b></span><span>최저 <b class="${worst.ret < 0 ? 'neg' : ''}">${mo(worst)} ${sgn(worst.ret)}</b></span><span>월중 MDD 최악 <b class="neg">${mo(dmin)} ${pct(dmin.mdd)}</b></span>`;
+}
+
 function compute() {
   const o = opts(), D = DATA;
   CP.VARIANTS.page = { trend: o.ctr, days: { bottom: o.cb, middle: o.cm, top: o.ct }, scale: o.cs, cashRate: 'hist', seedEvery: 'W' };
@@ -284,32 +309,45 @@ function compute() {
   const keep = { ...CP.HIST_RATE };
   for (const y in CP.HIST_RATE) CP.HIST_RATE[y] = o.rateOf(y + '-01-01');
   delete D.PC._wm;
-  const cr = CP.run(D.PC, { start: o.start, end: o.end, fee: o.fee, capital: 1e6, variant: 'page', cashRate: o.rate === '0' ? 0 : 'hist' });
+  const Y = +$('ysel').value || 0;
+  const runS = Y ? (Y < 2007 ? '2001-08-01' : '2007-03-01') : o.start, runE = Y ? `${Y}-12-31` : o.end;
+  const cr = CP.run(D.PC, { start: runS, end: runE, fee: o.fee, capital: 1e6, variant: 'page', cashRate: o.rate === '0' ? 0 : 'hist' });
   Object.assign(CP.HIST_RATE, keep);
   const c = cr.equity.map(e => ({ d: e.d, eq: e.eq }));
-  const lr = runLoc({ dates: D.dates, px: D.tq, qneg: D.qneg }, { start: o.start, end: o.end, base: o.lbase, buy: o.lbuy, sell: o.lsell,
+  const lr = runLoc({ dates: D.dates, px: D.tq, qneg: D.qneg }, { start: runS, end: runE, base: o.lbase, buy: o.lbuy, sell: o.lsell,
     fee: o.fee, filter: o.lfilt, rateOf: o.rate === '0' ? () => 0 : o.rateOf, capital: 1e6 });
-  const l = lr.equity;
-  const b = blend(c, l, o.w, o.freq);
+  let l = lr.equity;
+  let b = blend(c, l, o.w, o.freq);
+  // 한 해만 볼 때: 이어서 운용한 계좌에서 그해만 잘라 낸다 (전년 말 값을 시작점으로)
+  const cut = arr => { const y0 = `${Y}-01-01`; let k = arr.findIndex(x => x.d >= y0); if (k < 0) return arr; return arr.slice(Math.max(0, k - 1)); };
+  let cc = c;
+  if (Y) { b = cut(b); cc = cut(c); l = cut(l); }
   const s = b[0].d, e = b[b.length - 1].d;
   const q = hold(D.qf, D.dates, s, e), t = hold(D.tq, D.dates, s, e), u = hold(D.usd, D.dates, s, e);
-  return { o, cr, lr, c, l, b, q, t, u };
+  return { o, cr, lr, c: cc, l, b, q, t, u, Y, runS };
 }
 
 function render(R) {
-  const { o, b, c, l, q, t, u } = R;
+  const { o, b, c, l, q, t, u, Y } = R;
   const mb = metrics(b), mc = metrics(c), ml = metrics(l), mq = metrics(q), mt = metrics(t), mu = metrics(u);
   const wc = Math.round(o.w * 100);
-  $('headline').textContent = `연 ${pct(mb.cagr)}, 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}`;
+  $('headline').textContent = Y ? `${Y}년 ${sgn(mb.final - 1)}, 연중 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}` : `연 ${pct(mb.cagr)}, 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}`;
   $('sub').textContent = `${b[0].d} ~ ${b[b.length - 1].d} · ${{ Y: '연 1회', Q: '분기', M: '월', N: '리밸런싱 없이' }[o.freq]} 리밸런싱 · 수수료 한쪽 ${(o.fee * 100).toFixed(2)}% · 예수금 이자 ${{ hist: '국채 금리', rp: '국채 −0.75%p', '0': '없음' }[o.rate]} · MDD ${mb.mP} → ${mb.mT}`;
-  const k = [[pct(mb.cagr), '연 수익률 (CAGR)'], [pct(mb.mdd), '최대 낙폭'], [n2(mb.calmar), '칼마'], [n2(mb.martin), '마틴'],
+  const mm = Y ? monthly(b) : null;
+  const k = Y ? [[sgn(mb.final - 1), `${Y}년 수익률`], [pct(mb.mdd), '연중 최대 낙폭'], [mb.mdd < 0 ? n2((mb.final - 1) / -mb.mdd) : '–', '칼마'],
+      [n2((mb.final - 1) * 100 / mb.ui), '마틴'], [`${mm.filter(x => x.ret < 0).length} / ${mm.length}`, '손실 난 달'],
+      ...(m => [[sgn(m.ret), `최고의 달 (${+m.m.slice(5)}월)`]])(mm.reduce((p, x) => x.ret > p.ret ? x : p))]
+    : [[pct(mb.cagr), '연 수익률 (CAGR)'], [pct(mb.mdd), '최대 낙폭'], [n2(mb.calmar), '칼마'], [n2(mb.martin), '마틴'],
     [`${mb.losses} / ${mb.nY}`, '손실 난 해'], [(mb.final >= 100 ? mb.final.toFixed(0) : mb.final.toFixed(1)) + '배', '최종 배수']];
   $('kpis').innerHTML = k.map(([v, s], i) => `<div><b class="${i === 1 ? 'neg' : ''}">${v}</b><span>${s}</span></div>`).join('');
   $('wA').textContent = wc + '%'; $('wB').textContent = (100 - wc) + '%';
-  $('rangeTxt').textContent = `${b[0].d} ~ ${b[b.length - 1].d}`; markRange();
+  $('rangeTxt').textContent = Y ? `${R.runS}부터 이어서 운용한 계좌의 ${Y}년 성과` : `${b[0].d} ~ ${b[b.length - 1].d}`; markRange(); $('ysel').classList.toggle('on', !!Y);
+  $('thRet').textContent = Y ? '수익률' : 'CAGR'; $('nowSec').hidden = !!Y; $('yg').classList.toggle('mo', !!Y);
   const rows = [['반반', mb, 1], ['중심주가·USD', mc], ['LOC·TQQQ', ml], ['QQQ 보유', mq], ['TQQQ 보유', mt], ['USD 보유', mu]];
-  $('tCmp').tBodies[0].innerHTML = rows.map(([n, m, me]) => `<tr class="${me ? 'me' : ''}"><td>${n}</td><td>${pct(m.cagr)}</td><td class="neg">${pct(m.mdd)}</td><td>${n2(m.calmar)}</td><td>${n2(m.martin)}</td><td class="${m.worst < 0 ? 'neg' : ''}">${sgn(m.worst)}</td><td>${m.losses} / ${m.nY}</td><td>${m.uw.toFixed(1)}년</td></tr>`).join('');
-  // 연도별
+  $('tCmp').tBodies[0].innerHTML = rows.map(([n, m, me]) => `<tr class="${me ? 'me' : ''}"><td>${n}</td><td class="${Y ? (m.final < 1 ? 'neg' : 'pos') : ''}">${Y ? sgn(m.final - 1) : pct(m.cagr)}</td><td class="neg">${pct(m.mdd)}</td><td>${n2(Y ? (m.mdd < 0 ? (m.final - 1) / -m.mdd : null) : m.calmar)}</td><td>${n2(Y ? (m.final - 1) * 100 / m.ui : m.martin)}</td><td class="${!Y && m.worst < 0 ? 'neg' : ''}">${Y ? '–' : sgn(m.worst)}</td><td>${Y ? '–' : `${m.losses} / ${m.nY}`}</td><td>${m.uw.toFixed(1)}년</td></tr>`).join('');
+  // 연도별 · 월별
+  if (Y) { renderMonths(R, b, c, l, q); } else {
+  $('ygTitle').textContent = '연도별 수익률 · 연중 MDD';
   const yb = yearly(b), yc = new Map(yearly(c).map(x => [x.y, x.ret])), yl = new Map(yearly(l).map(x => [x.y, x.ret])), yq = new Map(yearly(q).map(x => [x.y, x.ret]));
   const nd = {}; for (const x of b) { const y = +x.d.slice(0, 4); nd[y] = (nd[y] || 0) + 1; }
   const ybAll = yb; yb.splice(0, yb.length, ...ybAll.filter(y => nd[y.y] >= 15 || ybAll.length === 1));
@@ -323,6 +361,7 @@ function render(R) {
   }).join('');
   const pos = yb.filter(y => y.ret >= 0).length, best = yb.reduce((p, y) => y.ret > p.ret ? y : p), worstY = yb.reduce((p, y) => y.ret < p.ret ? y : p), dmin = yb.reduce((p, y) => y.mdd < p.mdd ? y : p);
   $('ysum').innerHTML = `<span>플러스 <b class="pos">${pos}</b> / ${yb.length}년</span><span>최고 <b class="pos">${best.y} ${sgn(best.ret)}</b></span><span>최저 <b class="${worstY.ret < 0 ? 'neg' : ''}">${worstY.y} ${sgn(worstY.ret)}</b></span><span>연중 MDD 최악 <b class="neg">${dmin.y} ${pct(dmin.mdd)}</b></span>`;
+  }
   // 지금 상태
   const wk = R.cr.cfg && DATA.PC._wm ? DATA.PC._wm.weeks : null, last = wk ? wk[wk.length - 1] : null;
   const MK = CP.MODE_KO, lots = R.cr.lots, op = R.lr.open;
@@ -372,10 +411,10 @@ function rangeStart(y) {
   const d = new Date(lastDate() + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() - +y); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10);
 }
 function markRange() {
-  document.querySelectorAll('.rb button').forEach(x => x.setAttribute('aria-pressed', String(DATA && $('end').value === lastDate() && $('start').value === rangeStart(x.dataset.y))));
+  document.querySelectorAll('.rb button').forEach(x => x.setAttribute('aria-pressed', String(DATA && !$('ysel').value && $('end').value === lastDate() && $('start').value === rangeStart(x.dataset.y))));
 }
 document.querySelectorAll('.rb button').forEach(btn => btn.addEventListener('click', () => {
-  if (!DATA) return; $('start').value = rangeStart(btn.dataset.y); $('end').value = lastDate(); go();
+  if (!DATA) return; $('ysel').value = ''; $('start').value = rangeStart(btn.dataset.y); $('end').value = lastDate(); go();
 }));
 const P = {
   base: { start: '2007-03-01', w: 50, freq: 'Y', fee: 0.07, rate: 'hist', lbase: 7, lbuy: -0.5, lsell: 1.2, lfilt: true, cb: 30, cm: 3, ct: 4, cs: 'dd', ctr: true },
@@ -384,9 +423,10 @@ P.notrend = { ...P.base, ctr: false }; P.nofilt = { ...P.base, lfilt: false }; P
 document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener('click', () => {
   const p = P[btn.dataset.p];
   for (const [kk, v] of Object.entries(p)) { const el = $(kk); if (el.type === 'checkbox') el.checked = v; else el.value = v; }
-  $('end').value = DATA ? DATA.dates[DATA.dates.length - 1] : ''; go();
+  $('ysel').value = ''; $('end').value = DATA ? DATA.dates[DATA.dates.length - 1] : ''; go();
 }));
 document.querySelectorAll('input,select').forEach(el => el.addEventListener('change', go));
+['start', 'end'].forEach(id => $(id).addEventListener('change', () => { $('ysel').value = ''; }, true));
 $('axLog').addEventListener('click', () => { logAxis = true; $('axLog').setAttribute('aria-pressed', 'true'); $('axLin').setAttribute('aria-pressed', 'false'); go(); });
 $('axLin').addEventListener('click', () => { logAxis = false; $('axLin').setAttribute('aria-pressed', 'true'); $('axLog').setAttribute('aria-pressed', 'false'); go(); });
 
