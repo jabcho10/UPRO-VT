@@ -1,25 +1,37 @@
-# UPRO / TQQQ 모드 변경 전략 백테스트
+# 중심주가 USD + LOC TQQQ 반반 백테스트
 
-- UPRO: https://jabcho10.github.io/UPRO-VT/
-- TQQQ: https://jabcho10.github.io/UPRO-VT/tqqq.html
-- 오늘의 주문: https://jabcho10.github.io/UPRO-VT/order.html
+페이지: https://jabcho10.github.io/UPRO-VT/
 
-장기 추세(SPY/QQQ 12개월 수익률)에 따라 변동성 타게팅(VT 모드)과 LOC 분할매매(A 모드)를 오가는 전략을 1986년부터 백테스트합니다. 페이지에서 조건을 바꾸면 브라우저에서 바로 다시 계산합니다.
+두 계좌를 반씩 운용하는 조합을 브라우저에서 다시 계산하는 백테스트입니다.
 
-## 시세 자동 업데이트
+| 계좌 | 매매법 |
+|---|---|
+| A · USD | 중심주가 + 추세 점수 최종안 (기한 30/3/4, 계좌 낙폭 비례 투입, 주간 시드) |
+| B · TQQQ | 3일 종가평균 LOC (× 0.995 매수, × 1.012 전량 매도, 7분할, QQQ 12개월 < 0이면 20분할) |
 
-GitHub Actions(`.github/workflows/prices.yml`)가 미국 장 전·장중·장 마감 뒤에 `tools/fetch_prices.py`를 실행해
-Yahoo Finance 일봉(2년)과 Google Finance 시세를 받아 `data/prices.json`에 저장합니다. 두 출처의 종가를 날짜별로 대조하고,
-주문 페이지와 백테스트 페이지가 이 파일을 읽습니다. Actions 탭에서 "시세 업데이트"를 수동 실행할 수도 있습니다.
+매년 1월 첫 거래일에 현금만 옮겨 50:50으로 맞춥니다. 페이지에서 기간, 비중, 리밸런싱, 수수료, 예수금 이자, 각 매매법의 파라미터를 바꿀 수 있습니다.
 
-## 다시 만들기
+## 구성
 
-원본 데이터(엑셀, UPRO CSV)를 저장소 루트에 둔 뒤:
+| 경로 | 내용 |
+|---|---|
+| `index.html` | 페이지 (차트는 cdnjs의 Chart.js 4) |
+| `center.js` | 중심주가 엔진 (usd-opti `docs/engine.js`와 같음, 2001~2006 금리만 추가) |
+| `loc.js` | LOC 엔진 (loc-v2 엔진 + 예수금 이자) |
+| `blend.js` | 두 계좌 혼합, CAGR·MDD·칼마·마틴 |
+| `data/prices.csv` | `date,tqqq,usd,qqq` 일별 종가. TQQQ 2010-02 이전, USD 2007-02 이전은 합성. QQQ는 배당 조정(2025-06 이후 무조정) |
+| `scripts/update_prices.py` | Yahoo 종가를 이어 붙임 |
+| `.github/workflows/prices.yml` | 평일 장 마감 뒤 자동 갱신 |
+
+## 기준 결과 (2007-03 ~ 2026-12-18, 수수료 0.07%, 국채 금리 이자)
+
+CAGR 27.8% · MDD −20.9% · 칼마 1.33 · 마틴 8.39 · 손실 난 해 0 / 20.
+몬테카를로(블록 10일) 기대치는 CAGR 19%, MDD 중앙값 −32%, 최악 5% −43%입니다.
+
+이전 UPRO/TQQQ 모드 변경 전략은 git 기록에 남아 있습니다. 세금·환전 비용은 반영하지 않았고, 투자 권유가 아닙니다.
+
+## 로컬에서 보기
 
 ```
-python tools/build.py        # index.html, tqqq.html 생성
-python tools/bt.py 2099-12-31 asset=tqqq   # 터미널 백테스트
-node tools/sweep.js tqqq grid               # 파라미터 탐색 (먼저 python tools/export.py tqqq)
+python -m http.server 8000   # http://localhost:8000
 ```
-
-원본 데이터는 이 저장소에 포함되어 있지 않습니다. 세금, 호가 비용, 레버리지 ETF 조기 청산 위험은 반영하지 않았으며 투자 권유가 아닙니다.
