@@ -4,198 +4,220 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>중심주가 USD + LOC TQQQ 반반 백테스트</title>
-<meta name="claude:search" content="두 레버리지 ETF 매매법을 반씩 나눠 운용하는 백테스트 계산기. 중심주가 모드로 매매하는 USD 계좌와 3일 종가평균 LOC로 매매하는 TQQQ 계좌를 섞어 자산 곡선, 낙폭, 연도별 수익률, 칼마와 마틴 지수를 보여 준다. 기간, 비중, 리밸런싱, 수수료, 예수금 이자, 각 매매법의 파라미터를 바꿔 브라우저에서 다시 계산한다.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="두 레버리지 ETF 매매법을 반씩 나눠 운용하는 백테스트 계산기. 중심주가 모드로 매매하는 USD 계좌와 3일 종가평균 LOC로 매매하는 TQQQ 계좌를 섞어 자산 곡선, 낙폭, 연도별 수익률, 칼마와 마틴 지수를 보여 준다. 왼쪽 패널에서 기간, 비중, 리밸런싱, 수수료, 예수금 이자, 각 매매법의 파라미터를 바꾸면 브라우저에서 다시 계산한다. 깔끔한 카드형 대시보드 모양이다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#111,#e8e8e8);--soft:light-dark(#ececec,#262626);--red:#e4002b;--grey:light-dark(#8a8a8a,#8f8f8f)}
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0b0c0f);--card:light-dark(#fff,#15171c);--ink:light-dark(#0f1115,#eceef2);--mute:light-dark(#6b7280,#8b93a1);--line:light-dark(#e6e8ec,#23262d);--soft:light-dark(#f1f2f5,#1c1f25);--c1:light-dark(#2f6bff,#5b8cff);--c2:light-dark(#f2662c,#ff7a45);--c3:light-dark(#14a37f,#2fc79c);--neg:light-dark(#e5484d,#ff6369);--pos:light-dark(#0f1115,#eceef2);--r:14px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-h1,h2,.num{font-family:Archivo,"Noto Sans KR",sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.01em}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;overflow-x:clip;font-feature-settings:"tnum"}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.neg{color:var(--neg)}
 pre,.scroll{overflow-x:auto}
-.neg{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 
 <style>
-header{border-top:10px solid var(--line);padding:22px 0 8px}
-header h1{font-size:clamp(30px,4.6vw,50px);line-height:1.05;margin:0 0 8px}
-header p{margin:0;color:var(--mute);max-width:70ch}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:2px solid var(--line);margin-top:18px}
-.kpis div{padding:10px 12px 12px 0;border-right:1px solid var(--soft)}
-.kpis div:last-child{border-right:0}
-.kpis b{display:block;font-size:clamp(26px,3.4vw,44px);line-height:1.05}
-.kpis span{font-size:13px;color:var(--mute)}
-@media(max-width:760px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis div:nth-child(3){border-right:0}}
+.top{max-width:1320px;margin:0 auto;padding:28px 20px 6px}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:10px}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--c1)}
+.top h1{font-size:clamp(26px,3.4vw,40px);line-height:1.12;letter-spacing:-.025em;font-weight:750;margin:0 0 8px}
+.top p{margin:0;color:var(--mute);font-size:14px}
 </style>
-<div class="wrap">
-<header>
-  <h1 id="headline">중심주가 USD 50 + LOC TQQQ 50</h1>
+<div class="top">
+  <div class="eyebrow"><i></i>중심주가·USD + LOC·TQQQ 두 계좌 혼합</div>
+  <h1 id="headline">반반 운용 백테스트</h1>
   <p id="sub">데이터를 불러오는 중…</p>
-  <div class="kpis" id="kpis">
-    <div><b class="num">–</b><span>연 수익률 (CAGR)</span></div><div><b class="num">–</b><span>최대 낙폭</span></div>
-    <div><b class="num">–</b><span>칼마</span></div><div><b class="num">–</b><span>마틴</span></div>
-    <div><b class="num">–</b><span>손실 난 해</span></div><div><b class="num">–</b><span>최종 배수</span></div>
-  </div>
-</header>
 </div>
 
 <style>
-.chart{margin:10px 0 0}
-.chart .box{position:relative;height:min(52vh,460px)}
-.chart .dd{position:relative;height:150px;margin-top:6px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:8px 0}
-.legend i{display:inline-block;width:22px;height:3px;vertical-align:middle;margin-right:6px}
-.chart .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.seg{display:inline-flex;border:2px solid var(--line)}
-.seg button{font:600 14px/1 Archivo,"Noto Sans KR",sans-serif;background:none;color:var(--ink);border:0;padding:10px 12px;min-height:40px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--line);color:var(--bg)}
+.layout{max-width:1320px;margin:0 auto;padding:16px 20px 48px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+aside{position:sticky;top:16px;padding:18px;max-height:calc(100vh - 32px);overflow:auto}
+@media(max-width:980px){aside{position:static;max-height:none}}
+aside summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:16px;min-height:28px}
+aside summary::-webkit-details-marker{display:none}
+aside summary span{font-size:12px;font-weight:500;color:var(--mute)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
+.presets button{font:500 13px/1 inherit;font-family:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:9px 12px;min-height:36px;cursor:pointer}
+.presets button:hover{border-color:var(--c1);color:var(--c1)}
+.grp{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.grp h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+label{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+input,select{display:block;width:100%;font:16px/1.2 inherit;font-family:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 11px;min-height:42px;margin-top:4px;font-feature-settings:"tnum"}
+input:hover,select:hover{border-color:color-mix(in srgb,var(--c1) 40%,var(--line))}
+input[type=checkbox]{display:inline-block;width:18px;height:18px;min-height:18px;margin:0 8px 0 0;vertical-align:-3px;accent-color:var(--c1)}
+label.chk{color:var(--ink);font-size:14px;margin-top:10px;display:flex;align-items:center;min-height:32px}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+input[type=range]{padding:0;border:0;min-height:30px;accent-color:var(--c1)}
+.wv{display:flex;justify-content:space-between;font-size:13px;margin-top:2px}
+.wv b{font-weight:700}
+#busy{font-size:12px;color:var(--c1);font-weight:500}
 </style>
-<div class="wrap chart">
-  <div class="row">
-    <div class="legend"><span><i style="background:var(--ink);height:4px"></i>반반</span><span><i style="background:var(--red)"></i>중심주가·USD</span><span><i style="background:var(--grey)"></i>LOC·TQQQ</span><span><i style="background:repeating-linear-gradient(90deg,var(--grey) 0 4px,transparent 4px 8px)"></i>QQQ 보유</span></div>
+<div class="layout">
+<aside class="card">
+ <details id="panel" open>
+  <summary>설정 <span id="busy"></span></summary>
+  <div class="presets">
+    <button data-p="base">기본</button>
+    <button data-p="notrend">추세 점수 끔</button>
+    <button data-p="nofilt">20분할 끔</button>
+    <button data-p="long">2001년부터</button>
+    <button data-p="real">실제 TQQQ만</button>
+  </div>
+  <div class="grp"><h3>기간</h3>
+    <div class="two"><div><label for="start">시작</label><input id="start" type="date" value="2007-03-01" min="2001-08-01"></div>
+    <div><label for="end">종료</label><input id="end" type="date" value=""></div></div>
+  </div>
+  <div class="grp"><h3>비중·리밸런싱</h3>
+    <label for="w">중심주가·USD 비중</label><input id="w" type="range" min="0" max="100" step="5" value="50">
+    <div class="wv"><span style="color:var(--c2)">USD <b id="wA">50%</b></span><span style="color:var(--c3)">TQQQ <b id="wB">50%</b></span></div>
+    <label for="freq">리밸런싱</label><select id="freq"><option value="Y" selected>연 1회 (1월 첫 거래일)</option><option value="Q">분기</option><option value="M">월</option><option value="N">안 함</option></select>
+  </div>
+  <div class="grp"><h3>비용·이자</h3>
+    <div class="two"><div><label for="fee">수수료 한쪽 %</label><input id="fee" type="number" min="0" max="1" step="0.01" value="0.07"></div>
+    <div><label for="rate">예수금 이자</label><select id="rate"><option value="hist" selected>국채 금리</option><option value="rp">국채 −0.75%p</option><option value="0">없음</option></select></div></div>
+  </div>
+  <div class="grp"><h3>LOC · TQQQ</h3>
+    <div class="three"><div><label for="lbase">분할</label><input id="lbase" type="number" min="3" max="15" step="1" value="7"></div>
+    <div><label for="lbuy">매수 %</label><input id="lbuy" type="number" min="-3" max="1" step="0.1" value="-0.5"></div>
+    <div><label for="lsell">매도 %</label><input id="lsell" type="number" min="0.3" max="5" step="0.1" value="1.2"></div></div>
+    <label class="chk"><input id="lfilt" type="checkbox" checked>QQQ 12개월 &lt; 0이면 20분할</label>
+  </div>
+  <div class="grp"><h3>중심주가 · USD</h3>
+    <div class="three"><div><label for="cb">바닥 기한</label><input id="cb" type="number" min="1" max="80" step="1" value="30"></div>
+    <div><label for="cm">중간</label><input id="cm" type="number" min="1" max="60" step="1" value="3"></div>
+    <div><label for="ct">천장</label><input id="ct" type="number" min="1" max="30" step="1" value="4"></div></div>
+    <label for="cs">투입 비중</label><select id="cs"><option value="dd" selected>계좌 낙폭 비례 (100%→40%)</option><option value="1">고정 100%</option><option value="0.7">고정 70%</option></select>
+    <label class="chk"><input id="ctr" type="checkbox" checked>추세 점수 사용</label>
+  </div>
+ </details>
+</aside>
+
+<main>
+<style>
+main{display:grid;gap:20px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpis div:first-child{background:var(--c1);border-color:var(--c1);color:#fff}
+.kpis div:first-child span{color:rgba(255,255,255,.82)}
+.kpis b{display:block;font-size:clamp(22px,2.4vw,30px);font-weight:750;letter-spacing:-.02em;line-height:1.15}
+.kpis span{font-size:12px;color:var(--mute)}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.panel{padding:18px 18px 14px}
+.ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ph h2{font-size:16px;font-weight:700;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:500 13px/1 inherit;font-family:inherit;background:none;color:var(--mute);border:0;border-radius:7px;padding:8px 12px;min-height:32px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.box{position:relative;height:min(46vh,420px)}
+.ddbox{position:relative;height:120px;margin-top:4px}
+.dl{font-size:12px;color:var(--mute);margin:10px 0 0}
+</style>
+<div class="kpis" id="kpis">
+  <div><b>–</b><span>연 수익률 (CAGR)</span></div><div><b>–</b><span>최대 낙폭</span></div>
+  <div><b>–</b><span>칼마</span></div><div><b>–</b><span>마틴</span></div>
+  <div><b>–</b><span>손실 난 해</span></div><div><b>–</b><span>최종 배수</span></div>
+</div>
+
+<section class="card panel">
+  <div class="ph"><h2>자산 곡선</h2>
+    <div class="legend"><span><i style="background:var(--c1)"></i>반반</span><span><i style="background:var(--c2)"></i>중심주가·USD</span><span><i style="background:var(--c3)"></i>LOC·TQQQ</span><span><i style="background:var(--mute);opacity:.5"></i>QQQ 보유</span></div>
     <div class="seg" role="group" aria-label="세로축"><button id="axLog" aria-pressed="true">로그</button><button id="axLin" aria-pressed="false">일반</button></div>
   </div>
   <div class="box"><canvas id="cEq" aria-label="자산 곡선"></canvas></div>
-  <div class="dd"><canvas id="cDd" aria-label="고점 대비 낙폭"></canvas></div>
-</div>
+  <p class="dl">반반 계좌의 고점 대비 낙폭</p>
+  <div class="ddbox"><canvas id="cDd" aria-label="고점 대비 낙폭"></canvas></div>
+</section>
 
 <style>
-.ctl{border-top:2px solid var(--line);margin-top:26px;padding-top:14px}
-.ctl h2,.sec h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 12px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px}
-@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-fieldset{border:0;border-top:1px solid var(--soft);margin:0;padding:10px 0 0}
-legend{font-weight:800;font-size:15px;padding:0 0 4px}
-label{display:block;font-size:13px;color:var(--mute);margin-top:8px}
-input,select{display:block;width:100%;font:16px Archivo,"Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--grey);border-radius:0;padding:9px 10px;min-height:44px;margin-top:3px}
-input[type=checkbox]{display:inline-block;width:20px;min-height:20px;height:20px;margin:0 8px 0 0;vertical-align:middle;accent-color:var(--red)}
-label.chk{color:var(--ink);font-size:15px;margin-top:12px}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.presets button{font:600 14px Archivo,"Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);border:2px solid var(--line);padding:10px 14px;min-height:44px;cursor:pointer}
-.presets button:hover{background:var(--soft)}
-#busy{font-size:13px;color:var(--mute);margin-left:6px}
-</style>
-<div class="wrap ctl">
-  <h2>설정 <span id="busy"></span></h2>
-  <div class="presets">
-    <button data-p="base">기본 (검증 기준)</button>
-    <button data-p="notrend">추세 점수 끔</button>
-    <button data-p="nofilt">LOC 20분할 끔</button>
-    <button data-p="long">2001년부터</button>
-    <button data-p="real">실제 TQQQ만 (2010-02~)</button>
-  </div>
-  <div class="grid">
-    <fieldset><legend>기간·비중</legend>
-      <label for="start">시작일</label><input id="start" type="date" value="2007-03-01" min="2001-08-01">
-      <label for="end">종료일</label><input id="end" type="date" value="">
-      <label for="w">중심주가·USD 비중 (%)</label><input id="w" type="number" min="0" max="100" step="5" value="50">
-      <label for="freq">리밸런싱</label><select id="freq"><option value="Y" selected>연 1회 (1월 첫 거래일)</option><option value="Q">분기</option><option value="M">월</option><option value="N">안 함</option></select>
-    </fieldset>
-    <fieldset><legend>비용·이자</legend>
-      <label for="fee">수수료+슬리피지, 한쪽 (%)</label><input id="fee" type="number" min="0" max="1" step="0.01" value="0.07">
-      <label for="rate">예수금 이자</label><select id="rate"><option value="hist" selected>3개월 국채 금리 근사</option><option value="rp">국채 −0.75%p (외화 RP 수준)</option><option value="0">없음</option></select>
-    </fieldset>
-    <fieldset><legend>LOC·TQQQ</legend>
-      <label for="lbase">평소 분할</label><input id="lbase" type="number" min="3" max="15" step="1" value="7">
-      <label for="lbuy">매수: 3일평균 대비 (%)</label><input id="lbuy" type="number" min="-3" max="1" step="0.1" value="-0.5">
-      <label for="lsell">매도: 3일평균 대비 (%)</label><input id="lsell" type="number" min="0.3" max="5" step="0.1" value="1.2">
-      <label class="chk"><input id="lfilt" type="checkbox" checked>QQQ 12개월 &lt; 0이면 20분할</label>
-    </fieldset>
-    <fieldset><legend>중심주가·USD</legend>
-      <label for="cb">기한: 바닥 (거래일)</label><input id="cb" type="number" min="1" max="80" step="1" value="30">
-      <label for="cm">기한: 중간</label><input id="cm" type="number" min="1" max="60" step="1" value="3">
-      <label for="ct">기한: 천장</label><input id="ct" type="number" min="1" max="30" step="1" value="4">
-      <label for="cs">투입 비중</label><select id="cs"><option value="dd" selected>계좌 낙폭 비례 (100%→40%)</option><option value="1">고정 100%</option><option value="0.7">고정 70%</option></select>
-      <label class="chk"><input id="ctr" type="checkbox" checked>추세 점수 사용</label>
-    </fieldset>
-  </div>
-</div>
-
-<style>
-.sec{border-top:2px solid var(--line);margin-top:30px;padding-top:14px}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:8px 8px;border-bottom:1px solid var(--soft);white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;padding:11px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line)}
-tr.me td{font-weight:800}
-.note{font-size:14px;color:var(--mute);margin:8px 0 0;max-width:80ch}
+th{font-size:12px;color:var(--mute);font-weight:500}
+tbody tr:last-child td{border-bottom:0}
+tr.me td{font-weight:700;background:color-mix(in srgb,var(--c1) 7%,transparent)}
+tr.me td:first-child{border-radius:8px 0 0 8px}tr.me td:last-child{border-radius:0 8px 8px 0}
+.note{font-size:12px;color:var(--mute);margin:10px 0 0}
 </style>
-<div class="wrap sec">
-  <h2>같은 기간 비교</h2>
+<section class="card panel">
+  <div class="ph"><h2>같은 기간 비교</h2></div>
   <div class="scroll"><table id="tCmp"><thead><tr><th>계좌</th><th>CAGR</th><th>MDD</th><th>칼마</th><th>마틴</th><th>최악 연도</th><th>손실 연도</th><th>최장 언더워터</th></tr></thead><tbody></tbody></table></div>
-  <p class="note">마틴 = CAGR ÷ 궤양지수(고점 대비 낙폭 제곱 평균의 제곱근). 보유 비교는 이자·수수료 없이 종가만 이어 붙인 값이다.</p>
-</div>
+  <p class="note">마틴 = CAGR ÷ 궤양지수(고점 대비 낙폭 제곱 평균의 제곱근). 보유 비교는 이자·수수료 없이 종가로만 계산.</p>
+</section>
 
 <style>
-.yr td.bar{width:34%;padding-inline:4px}
-.yr .b{height:14px;background:var(--ink)}
-.yr .b.n{background:var(--red)}
-.yr .bw{display:flex;align-items:center}
-.yr .half{flex:1;display:flex}
-.yr .half.l{justify-content:flex-end}
-@media(max-width:600px){.yr td.bar{display:none}}
-</style>
-<div class="wrap sec yr">
-  <h2>연도별</h2>
-  <div class="scroll"><table id="tYr" class="stack"><thead><tr><th>연도</th><th>반반</th><th>연중 MDD</th><th>칼마</th><th>중심·USD</th><th>LOC·TQQQ</th><th>QQQ</th><th class="bar"></th></tr></thead><tbody></tbody></table></div>
-  <p class="note">연중 MDD는 전년 말 자산을 시작점으로 그해 안에서 잰 최대 낙폭. 첫해와 마지막 해는 일부 기간이다.</p>
-</div>
-
-<style>
-.now{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.now div{border-left:4px solid var(--line);padding-left:12px}
-.now div:first-child{border-color:var(--red)}
-.now b{display:block;font-size:22px;line-height:1.2}
-.now span{font-size:14px;color:var(--mute)}
+.now{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.now div{background:var(--soft);border-radius:12px;padding:14px 16px}
+.now b{display:block;font-size:17px;font-weight:700;margin-bottom:2px}
+.now span{font-size:13px;color:var(--mute)}
+.now .note{grid-column:1/-1;background:none;padding:0}
 @media(max-width:760px){.now{grid-template-columns:minmax(0,1fr)}}
 </style>
-<div class="wrap sec">
-  <h2>지금 상태</h2>
+<section class="card panel">
+  <div class="ph"><h2>지금 상태</h2></div>
   <div class="now" id="now"><div><b>–</b><span></span></div><div><b>–</b><span></span></div><div><b>–</b><span></span></div></div>
-</div>
+</section>
 
 <style>
-.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-.rules h3{margin:0 0 6px;font-size:18px}
-.rules ul{margin:0;padding-left:18px}
-.rules li{margin:3px 0}
-@media(max-width:760px){.rules{grid-template-columns:minmax(0,1fr)}}
-footer{border-top:10px solid var(--line);margin-top:34px;padding:14px 0 40px;font-size:14px;color:var(--mute)}
+.yr td.bar{width:30%;padding-inline:6px}
+.yr .bw{display:flex;align-items:center;height:16px}
+.yr .half{flex:1;display:flex;height:10px}
+.yr .half.l{justify-content:flex-end;border-right:1px solid var(--line)}
+.yr .b{height:10px;background:var(--c1);border-radius:0 4px 4px 0}
+.yr .b.n{background:var(--neg);border-radius:4px 0 0 4px}
+@media(max-width:600px){.yr td.bar{display:none}}
 </style>
-<div class="wrap sec">
-  <h2>규칙과 한계</h2>
+<section class="card panel yr">
+  <div class="ph"><h2>연도별</h2></div>
+  <div class="scroll"><table id="tYr" class="stack"><thead><tr><th>연도</th><th>반반</th><th>연중 MDD</th><th>칼마</th><th>중심·USD</th><th>LOC·TQQQ</th><th>QQQ</th><th class="bar"></th></tr></thead><tbody></tbody></table></div>
+  <p class="note">연중 MDD는 전년 말 자산을 시작점으로 그해 안에서 잰 최대 낙폭. 첫해와 마지막 해는 일부 기간.</p>
+</section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+.rules h3{margin:0 0 6px;font-size:14px;font-weight:700}
+.rules ul{margin:0;padding-left:18px;color:var(--mute);font-size:13.5px}
+.rules li{margin:4px 0}
+@media(max-width:760px){.rules{grid-template-columns:minmax(0,1fr)}}
+footer{font-size:12px;color:var(--mute);padding:4px 4px 0}
+</style>
+<section class="card panel">
+  <div class="ph"><h2>규칙과 한계</h2></div>
   <div class="rules">
-    <div><h3>계좌 A · 중심주가·USD</h3><ul>
+    <div><h3><span style="color:var(--c2)">●</span> 계좌 A · 중심주가·USD</h3><ul>
       <li>직전 주 QQQ 이격도(중심주가 100.31 × 1.0132^월)로 모드: 5% 미만 바닥, 15% 이하 중간, 초과 천장</li>
-      <li>7티어, 티어 비중·매수목표·익절은 모드별 표 그대로, 기한 바닥 30 · 중간 3 · 천장 4거래일 MOC</li>
+      <li>7티어, 모드별 비중·매수목표·익절, 기한 바닥 30 · 중간 3 · 천장 4거래일 MOC</li>
       <li>투입 = 주간 시드 × 계좌 낙폭 비례(100% − 2×낙폭, 최저 40%) × 추세 점수 배수</li>
     </ul></div>
-    <div><h3>계좌 B · LOC·TQQQ</h3><ul>
-      <li>종가 ≤ 3일평균 × 0.995면 1티어 매수(하루 1티어), 종가 ≥ 3일평균 × 1.012면 전량 매도</li>
+    <div><h3><span style="color:var(--c3)">●</span> 계좌 B · LOC·TQQQ</h3><ul>
+      <li>종가 ≤ 3일평균 × 0.995면 1티어 매수(하루 1티어), ≥ 3일평균 × 1.012면 전량 매도</li>
       <li>1티어 = 사이클 시작 현금 ÷ 7, 시작 전일 QQQ 12개월 수익률이 마이너스면 ÷ 20</li>
       <li>기한·손절 없음</li>
     </ul></div>
     <div><h3>기대치 (몬테카를로, 기본 설정)</h3><ul>
       <li>블록 10일 300경로: CAGR 중앙값 19.2%, MDD 중앙값 −31.5%, 최악 5% −43.4%</li>
       <li>하루 단위로 섞어 평균회귀를 없애면 CAGR 10%, MDD 중앙값 −41%</li>
-      <li>백테스트 MDD는 운이 좋았던 쪽 끝 값이다</li>
+      <li>백테스트 MDD는 운이 좋았던 쪽 끝 값</li>
     </ul></div>
     <div><h3>한계</h3><ul>
       <li>TQQQ 2010-02 이전, USD 2007-02 이전은 합성 가격</li>
-      <li>중심선은 2016년 이후 QQQ로 맞춘 값. 선이 10% 높으면 반반도 23% / −30%로 나빠진다</li>
-      <li>2001~2008년은 모드가 거의 늘 천장이라 바닥 모드 검증이 안 된다</li>
-      <li>세금·환전 비용 미반영. 백테스트는 미래 수익을 보장하지 않는다</li>
+      <li>중심선은 2016년 이후 QQQ로 맞춘 값. 선이 10% 높으면 반반도 23% / −30%</li>
+      <li>2001~2008년은 모드가 거의 늘 천장이라 바닥 모드 검증이 안 됨</li>
+      <li>세금·환전 비용 미반영. 백테스트는 미래 수익을 보장하지 않음</li>
     </ul></div>
   </div>
-  <footer id="foot">엔진: usd-opti engine.js(중심주가), loc-v2 엔진(LOC)과 같은 로직. Python 검증과 ±0.1%p 안에서 일치. 시세는 평일 장 마감 뒤 자동 갱신.</footer>
+</section>
+<footer id="foot">엔진: usd-opti engine.js(중심주가), loc-v2 엔진(LOC)과 같은 로직 · Python 검증과 ±0.1%p 안에서 일치 · 시세는 평일 장 마감 뒤 자동 갱신</footer>
+</main>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -262,11 +284,12 @@ function render(R) {
   const { o, b, c, l, q, t, u } = R;
   const mb = metrics(b), mc = metrics(c), ml = metrics(l), mq = metrics(q), mt = metrics(t), mu = metrics(u);
   const wc = Math.round(o.w * 100);
-  $('headline').textContent = `중심주가 USD ${wc} + LOC TQQQ ${100 - wc} — 연 ${pct(mb.cagr)}, 최대 낙폭 ${pct(mb.mdd)}`;
+  $('headline').textContent = `연 ${pct(mb.cagr)}, 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}`;
   $('sub').textContent = `${b[0].d} ~ ${b[b.length - 1].d} · ${{ Y: '연 1회', Q: '분기', M: '월', N: '리밸런싱 없이' }[o.freq]} 리밸런싱 · 수수료 한쪽 ${(o.fee * 100).toFixed(2)}% · 예수금 이자 ${{ hist: '국채 금리', rp: '국채 −0.75%p', '0': '없음' }[o.rate]} · MDD ${mb.mP} → ${mb.mT}`;
   const k = [[pct(mb.cagr), '연 수익률 (CAGR)'], [pct(mb.mdd), '최대 낙폭'], [n2(mb.calmar), '칼마'], [n2(mb.martin), '마틴'],
-    [`${mb.losses} / ${mb.nY}`, '손실 난 해'], [mb.final.toFixed(1) + '배', '최종 배수']];
-  $('kpis').innerHTML = k.map(([v, s], i) => `<div><b class="num${i === 1 ? ' neg' : ''}">${v}</b><span>${s}</span></div>`).join('');
+    [`${mb.losses} / ${mb.nY}`, '손실 난 해'], [(mb.final >= 100 ? mb.final.toFixed(0) : mb.final.toFixed(1)) + '배', '최종 배수']];
+  $('kpis').innerHTML = k.map(([v, s], i) => `<div><b class="${i === 1 ? 'neg' : ''}">${v}</b><span>${s}</span></div>`).join('');
+  $('wA').textContent = wc + '%'; $('wB').textContent = (100 - wc) + '%';
   const rows = [['반반', mb, 1], ['중심주가·USD', mc], ['LOC·TQQQ', ml], ['QQQ 보유', mq], ['TQQQ 보유', mt], ['USD 보유', mu]];
   $('tCmp').tBodies[0].innerHTML = rows.map(([n, m, me]) => `<tr class="${me ? 'me' : ''}"><td>${n}</td><td>${pct(m.cagr)}</td><td class="neg">${pct(m.mdd)}</td><td>${n2(m.calmar)}</td><td>${n2(m.martin)}</td><td class="${m.worst < 0 ? 'neg' : ''}">${sgn(m.worst)}</td><td>${m.losses} / ${m.nY}</td><td>${m.uw.toFixed(1)}년</td></tr>`).join('');
   // 연도별
@@ -291,33 +314,35 @@ function render(R) {
 
 function onDates(arr, labels) { const m = new Map(arr.map(x => [x.d, x.eq])); let last = null; return labels.map(d => { const v = m.get(d); if (v != null) last = v; return last; }); }
 function drawCharts(b, c, l, q, w) {
-  const css = getComputedStyle(document.body), ink = css.color, red = '#e4002b', grey = '#8a8a8a';
+  const css = getComputedStyle(document.documentElement), cv = k => { const e = document.createElement('i'); e.style.color = `var(${k})`; document.body.appendChild(e); const v = getComputedStyle(e).color; e.remove(); return v; }, c1 = cv('--c1'), c2 = cv('--c2'), c3 = cv('--c3'), mute = cv('--mute'), neg = cv('--neg');
   const step = Math.max(1, Math.floor(b.length / 900));
   const labels = b.filter((_, i) => i % step === 0 || i === b.length - 1).map(x => x.d);
   const nc = c[0].eq, nl = l[0].eq;
   const ds = [
-    { label: '반반', data: onDates(b, labels), borderColor: ink, borderWidth: 2.6 },
-    { label: '중심주가·USD', data: onDates(c.map(x => ({ d: x.d, eq: x.eq / nc })), labels), borderColor: red, borderWidth: 1.6 },
-    { label: 'LOC·TQQQ', data: onDates(l.map(x => ({ d: x.d, eq: x.eq / nl })), labels), borderColor: grey, borderWidth: 1.6 },
-    { label: 'QQQ 보유', data: onDates(q, labels), borderColor: grey, borderWidth: 1.2, borderDash: [4, 4] },
+    { label: '반반', data: onDates(b, labels), borderColor: c1, borderWidth: 2.4 },
+    { label: '중심주가·USD', data: onDates(c.map(x => ({ d: x.d, eq: x.eq / nc })), labels), borderColor: c2, borderWidth: 1.4 },
+    { label: 'LOC·TQQQ', data: onDates(l.map(x => ({ d: x.d, eq: x.eq / nl })), labels), borderColor: c3, borderWidth: 1.4 },
+    { label: 'QQQ 보유', data: onDates(q, labels), borderColor: mute, borderWidth: 1.1, borderDash: [3, 4] },
   ].map(d => ({ ...d, pointRadius: 0, tension: 0, fill: false, spanGaps: true }));
   const dd = []; let pk = 0; for (const x of b) { pk = Math.max(pk, x.eq); dd.push({ d: x.d, eq: x.eq / pk - 1 }); }
-  const grid = { color: 'rgba(128,128,128,.18)' }, tick = { color: css.color, font: { family: 'Archivo' } };
-  const xs = { type: 'category', ticks: { ...tick, maxTicksLimit: 8, callback(v) { return this.getLabelForValue(v).slice(0, 4); } }, grid: { display: false } };
+  const grid = { color: 'rgba(128,128,128,.14)', drawTicks: false }, border = { display: false }, tick = { color: mute, padding: 8, font: { family: 'Pretendard Variable, Pretendard, system-ui', size: 11 } };
+  const xs = { type: 'category', border, ticks: { ...tick, maxTicksLimit: 8, callback(v) { return this.getLabelForValue(v).slice(0, 4); } }, grid: { display: false } };
   const tip = { mode: 'index', intersect: false };
   if (eqChart) eqChart.destroy(); if (ddChart) ddChart.destroy();
   eqChart = new Chart($('cEq'), { type: 'line', data: { labels, datasets: ds }, options: { animation: false, responsive: true, maintainAspectRatio: false, interaction: tip,
     plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => `${x.dataset.label} ${x.parsed.y.toFixed(2)}배` } } },
-    scales: { x: xs, y: { type: logAxis ? 'logarithmic' : 'linear', ticks: { ...tick, callback: v => (+v).toLocaleString() + '배' }, grid } } } });
-  ddChart = new Chart($('cDd'), { type: 'line', data: { labels, datasets: [{ label: '반반 낙폭', data: onDates(dd, labels), borderColor: red, backgroundColor: 'rgba(228,0,43,.18)', fill: 'origin', pointRadius: 0, borderWidth: 1.2 }] },
+    scales: { x: xs, y: { type: logAxis ? 'logarithmic' : 'linear', border, ticks: { ...tick, maxTicksLimit: 7, callback: v => (+v).toLocaleString() + '배' }, grid } } } });
+  ddChart = new Chart($('cDd'), { type: 'line', data: { labels, datasets: [{ label: '반반 낙폭', data: onDates(dd, labels), borderColor: neg, backgroundColor: neg.replace('rgb(', 'rgba(').replace(')', ', .16)'), fill: 'origin', pointRadius: 0, borderWidth: 1 }] },
     options: { animation: false, responsive: true, maintainAspectRatio: false, interaction: tip,
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => `반반 낙폭 ${pct(x.parsed.y)}` } } },
-      scales: { x: xs, y: { max: 0, ticks: { ...tick, maxTicksLimit: 4, callback: v => pct(v, 0) }, grid } } } });
+      scales: { x: { ...xs, display: false }, y: { max: 0, border, ticks: { ...tick, maxTicksLimit: 3, callback: v => pct(v, 0) }, grid } } } });
 }
 
 let tmr = null;
 function go() { clearTimeout(tmr); $('busy').textContent = '계산 중…'; tmr = setTimeout(() => { try { render(compute()); $('busy').textContent = ''; } catch (err) { $('busy').textContent = '계산 오류: ' + err.message; } }, 60); }
 
+document.getElementById('w').addEventListener('input', () => { const v = +document.getElementById('w').value; document.getElementById('wA').textContent = v + '%'; document.getElementById('wB').textContent = (100 - v) + '%'; });
+if (matchMedia('(max-width:980px)').matches) document.getElementById('panel').open = false;
 const P = {
   base: { start: '2007-03-01', w: 50, freq: 'Y', fee: 0.07, rate: 'hist', lbase: 7, lbuy: -0.5, lsell: 1.2, lfilt: true, cb: 30, cm: 3, ct: 4, cs: 'dd', ctr: true },
 };
