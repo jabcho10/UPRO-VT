@@ -1,4 +1,4 @@
-"""data/prices.csv (date,tqqq,usd,qqq)에 새 거래일 종가를 이어 붙인다.
+"""data/prices.csv (date,tqqq,usd,qqq,qraw)에 새 거래일 종가를 이어 붙인다.
 
 - 출처: Yahoo Finance (yfinance), 무조정 종가(Close). 기존 QQQ 열도 2025-06 이후는 무조정 종가라 그대로 이어진다.
 - 미국 장이 끝나기 전(뉴욕 16:20 전) 오늘 봉은 버린다.
@@ -37,7 +37,7 @@ def main():
     for d in sorted(set(t) & set(u) & set(q)):
         if d <= last or d > today or (d == today and not done):
             continue
-        new.append([d, fmt(t[d]), fmt(u[d]), fmt(q[d])])
+        new.append([d, fmt(t[d]), fmt(u[d]), fmt(q[d]), fmt(q[d])])
     if not new:
         print("새 거래일 없음 (마지막", last, ")")
         return 0

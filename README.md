@@ -1,4 +1,4 @@
-# 중심주가 USD + LOC TQQQ 반반 백테스트
+# 중심주가 USD + TQQQ(RSI 전환) 반반 백테스트
 
 페이지: https://jabcho10.github.io/UPRO-VT/
 

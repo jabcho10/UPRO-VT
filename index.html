@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>중심주가 USD + LOC TQQQ 반반 백테스트</title>
-<meta name="claude:search" content="두 레버리지 ETF 매매법을 반씩 나눠 운용하는 백테스트 계산기. 중심주가 모드로 매매하는 USD 계좌와 3일 종가평균 LOC로 매매하는 TQQQ 계좌를 섞어 자산 곡선, 낙폭, 연도별 수익률, 칼마와 마틴 지수를 보여 준다. 왼쪽 패널에서 기간, 비중, 리밸런싱, 수수료, 예수금 이자, 각 매매법의 파라미터를 바꾸면 브라우저에서 다시 계산한다. 깔끔한 카드형 대시보드 모양이다.">
+<title>중심주가 USD + TQQQ(RSI 전환) 반반 백테스트</title>
+<meta name="claude:search" content="두 레버리지 ETF 매매법을 반씩 나눠 운용하는 백테스트 계산기. 중심주가 모드로 매매하는 USD 계좌와 QQQ 주간 RSI로 솔리드와 3일 종가평균 LOC를 바꿔 쓰는 TQQQ 계좌를 섞어 자산 곡선, 낙폭, 연도별 수익률, 칼마와 마틴 지수를 보여 준다. 왼쪽 패널에서 기간, 비중, 리밸런싱, 수수료, 예수금 이자, 각 매매법의 파라미터를 바꾸면 브라우저에서 다시 계산한다. 깔끔한 카드형 대시보드 모양이다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0b0c0f);--card:light-dark(#fff,#15171c);--ink:light-dark(#0f1115,#eceef2);--mute:light-dark(#6b7280,#8b93a1);--line:light-dark(#e6e8ec,#23262d);--soft:light-dark(#f1f2f5,#1c1f25);--c1:light-dark(#2f6bff,#5b8cff);--c2:light-dark(#f2662c,#ff7a45);--c3:light-dark(#7c5cf0,#a08bff);--neg:light-dark(#e5484d,#ff6369);--pos:light-dark(#12a150,#3ddc84);--r:14px}
@@ -66,6 +66,8 @@ input[type=range]{padding:0;border:0;min-height:30px;accent-color:var(--c1)}
   <summary>설정 <span id="busy"></span></summary>
   <div class="presets">
     <button data-p="base">기본</button>
+    <button data-p="loc">LOC 반반</button>
+    <button data-p="solid">솔리드 반반</button>
     <button data-p="notrend">추세 점수 끔</button>
     <button data-p="nofilt">20분할 끔</button>
     <button data-p="real">실제 TQQQ만</button>
@@ -82,6 +84,12 @@ input[type=range]{padding:0;border:0;min-height:30px;accent-color:var(--c1)}
   <div class="grp"><h3>비용·이자</h3>
     <div class="two"><div><label for="fee">수수료 한쪽 %</label><input id="fee" type="number" min="0" max="1" step="0.01" value="0.07"></div>
     <div><label for="rate">예수금 이자</label><select id="rate"><option value="hist" selected>국채 금리</option><option value="rp">국채 −0.75%p</option><option value="0">없음</option></select></div></div>
+  </div>
+  <div class="grp"><h3>TQQQ 계좌 방식</h3>
+    <label for="tm">방식</label><select id="tm"><option value="rsi" selected>RSI 전환 (솔리드 ↔ LOC)</option><option value="loc">LOC만</option><option value="solid">솔리드만</option></select>
+    <div class="two" id="rsiRow"><div><label for="rth">QQQ 주간 RSI 기준</label><input id="rth" type="number" min="20" max="80" step="1" value="50"></div>
+    <div><label for="rn">RSI 기간(주)</label><input id="rn" type="number" min="2" max="30" step="1" value="14"></div></div>
+    <p class="note" id="rsiNote">직전 주 RSI가 기준 이상이면 솔리드, 미만이면 LOC로 새 사이클을 연다. 45~50 권장, 55 이상은 MDD가 −31%대로 깊어진다.</p>
   </div>
   <div class="grp"><h3>LOC · TQQQ</h3>
     <div class="three"><div><label for="lbase">분할</label><input id="lbase" type="number" min="3" max="15" step="1" value="7"></div>
@@ -144,7 +152,7 @@ main{display:grid;gap:20px}
 
 <section class="card panel">
   <div class="ph"><h2>자산 곡선</h2>
-    <div class="legend"><span><i style="background:var(--c1)"></i>반반</span><span><i style="background:var(--c2)"></i>중심주가·USD</span><span><i style="background:var(--c3)"></i>LOC·TQQQ</span><span><i style="background:var(--mute);opacity:.5"></i>QQQ 보유</span></div>
+    <div class="legend"><span><i style="background:var(--c1)"></i>반반</span><span><i style="background:var(--c2)"></i>중심주가·USD</span><span><i style="background:var(--c3)"></i><em id="lgT" style="font-style:normal">TQQQ 계좌</em></span><span><i style="background:var(--mute);opacity:.5"></i>QQQ 보유</span></div>
     <div class="seg" role="group" aria-label="세로축"><button id="axLog" aria-pressed="true">로그</button><button id="axLin" aria-pressed="false">일반</button></div>
   </div>
   <div class="box"><canvas id="cEq" aria-label="자산 곡선"></canvas></div>
@@ -218,13 +226,14 @@ footer{font-size:12px;color:var(--mute);padding:4px 4px 0}
       <li>7티어, 모드별 비중·매수목표·익절, 기한 바닥 30 · 중간 3 · 천장 4거래일 MOC</li>
       <li>투입 = 주간 시드 × 계좌 낙폭 비례(100% − 2×낙폭, 최저 40%) × 추세 점수 배수</li>
     </ul></div>
-    <div><h3><span style="color:var(--c3)">●</span> 계좌 B · LOC·TQQQ</h3><ul>
-      <li>종가 ≤ 3일평균 × 0.995면 1티어 매수(하루 1티어), ≥ 3일평균 × 1.012면 전량 매도</li>
-      <li>1티어 = 사이클 시작 현금 ÷ 7, 시작 전일 QQQ 12개월 수익률이 마이너스면 ÷ 20</li>
-      <li>기한·손절 없음</li>
+    <div><h3><span style="color:var(--c3)">●</span> 계좌 B · TQQQ (RSI 전환)</h3><ul>
+      <li>직전 완료 주 QQQ 주간 RSI(14) ≥ 50이면 솔리드, &lt; 50이면 LOC로 새 사이클을 연다. 열린 사이클은 원래 규칙대로 끝까지 정리</li>
+      <li>솔리드 v2: 첫 매수 20%, −1% · −11%에 산 금액의 25%씩 추가(7회), 마지막 매수가 +4.5% 전량 매도, 24거래일 MOC, QQQ RSI(2) 엔진 15%, QQQ 12개월 마이너스면 첫 매수 ×0.25</li>
+      <li>LOC: 종가 ≤ 3일평균 × 0.995면 1티어 매수(하루 1티어), ≥ 3일평균 × 1.012면 전량 매도. 1티어 = 사이클 시작 현금 ÷ 7(12개월 마이너스면 ÷ 20). 기한·손절 없음</li>
+      <li>RSI 기준 30~70 비교: 45~50이 가장 좋고 55부터 TQQQ 계좌 MDD가 −31~−33%로 깊어짐</li>
     </ul></div>
     <div><h3>기대치 (몬테카를로, 기본 설정)</h3><ul>
-      <li>블록 10일 300경로: CAGR 중앙값 19.2%, MDD 중앙값 −31.5%, 최악 5% −43.4%</li>
+      <li>블록 10일 300경로(LOC 반반): CAGR 중앙값 19.2%, MDD 중앙값 −31.5%, 최악 5% −43.4%. RSI 전환 반반도 비슷한 수준(19~20% / −31~−32%)</li>
       <li>하루 단위로 섞어 평균회귀를 없애면 CAGR 10%, MDD 중앙값 −41%</li>
       <li>백테스트 MDD는 운이 좋았던 쪽 끝 값</li>
     </ul></div>
@@ -236,14 +245,14 @@ footer{font-size:12px;color:var(--mute);padding:4px 4px 0}
     </ul></div>
   </div>
 </section>
-<footer id="foot">엔진: usd-opti engine.js(중심주가), loc-v2 엔진(LOC)과 같은 로직 · Python 검증과 ±0.1%p 안에서 일치 · 시세는 평일 장 마감 뒤 자동 갱신</footer>
+<footer id="foot">엔진: usd-opti engine.js(중심주가), loc-v2 엔진(LOC), tqqq-solid v2(솔리드)와 같은 로직 · Python 검증과 ±0.1%p 안에서 일치 · 시세는 평일 장 마감 뒤 자동 갱신</footer>
 </main>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script type="module">
 import * as CP from './center.js';
-import { runLoc } from './loc.js';
+import { runTqqq } from './tqqq.js';
 import { blend, metrics, yearly } from './blend.js';
 {
 const $ = id => document.getElementById(id);
@@ -257,12 +266,13 @@ async function load() {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; $('sub').textContent = `데이터를 불러오는 중… ${Math.round(got / 1024)} KB`; }
   const text = await new Blob(chunks).text();
   const rows = text.trim().split('\n').slice(1).map(l => l.split(','));
-  const dates = rows.map(r => r[0]), tq = rows.map(r => +r[1]), usd = rows.map(r => r[2] === '' ? null : +r[2]), qq = rows.map(r => r[3] === '' ? null : +r[3]);
+  const dates = rows.map(r => r[0]), tq = rows.map(r => +r[1]), usd = rows.map(r => r[2] === '' ? null : +r[2]), qq = rows.map(r => r[3] === '' ? null : +r[3]), qr = rows.map(r => r[4] == null || r[4] === '' ? (r[3] === '' ? null : +r[3]) : +r[4]);
   const qf = []; let lq = null; for (const x of qq) { if (x != null) lq = x; qf.push(lq); }
+  const qrf = []; { let v = null; for (const x of qr) { if (x != null) v = x; qrf.push(v); } }
   const qneg = dates.map((_, i) => i >= 253 && qf[i - 1] / qf[i - 253] - 1 < 0);
   const ci = dates.map((_, i) => i).filter(i => usd[i] != null && qq[i] != null);
   const PC = { dates: ci.map(i => dates[i]), usd: ci.map(i => usd[i]), qqq: ci.map(i => qq[i]) };
-  DATA = { dates, tq, usd, qf, qneg, PC };
+  DATA = { dates, tq, usd, qf, qrf, qneg, PC };
   const y1 = +dates[dates.length - 1].slice(0, 4);
   for (let y = y1; y >= 2001; y--) $('ysel').insertAdjacentHTML('beforeend', `<option value="${y}">${y}년</option>`);
   $('end').max = dates[dates.length - 1]; if (!$('end').value) $('end').value = dates[dates.length - 1];
@@ -274,7 +284,8 @@ function opts() {
   return { start: $('start').value || '2007-03-01', end: $('end').value || null, w: Math.min(100, Math.max(0, +$('w').value)) / 100,
     freq: $('freq').value, fee: f, rate, rateOf, lbase: Math.max(1, Math.round(+$('lbase').value)), lbuy: +$('lbuy').value / 100,
     lsell: +$('lsell').value / 100, lfilt: $('lfilt').checked, cb: +$('cb').value, cm: +$('cm').value, ct: +$('ct').value,
-    cs: $('cs').value === 'dd' ? 'dd' : +$('cs').value, ctr: $('ctr').checked };
+    cs: $('cs').value === 'dd' ? 'dd' : +$('cs').value, ctr: $('ctr').checked,
+    tm: $('tm').value, rth: +$('rth').value, rn: Math.max(2, Math.round(+$('rn').value)) };
 }
 
 function hold(arr, dates, s, e) {
@@ -314,8 +325,8 @@ function compute() {
   const cr = CP.run(D.PC, { start: runS, end: runE, fee: o.fee, capital: 1e6, variant: 'page', cashRate: o.rate === '0' ? 0 : 'hist' });
   Object.assign(CP.HIST_RATE, keep);
   const c = cr.equity.map(e => ({ d: e.d, eq: e.eq }));
-  const lr = runLoc({ dates: D.dates, px: D.tq, qneg: D.qneg }, { start: runS, end: runE, base: o.lbase, buy: o.lbuy, sell: o.lsell,
-    fee: o.fee, filter: o.lfilt, rateOf: o.rate === '0' ? () => 0 : o.rateOf, capital: 1e6 });
+  const lr = runTqqq({ dates: D.dates, tq: D.tq, q: D.qf, qraw: D.qrf, qneg: D.qneg }, { start: runS, end: runE, mode: o.tm, rsiTh: o.rth, rsiN: o.rn,
+    locBase: o.lbase, locBuy: o.lbuy, locSell: o.lsell, locFilter: o.lfilt, fee: o.fee, rateOf: o.rate === '0' ? () => 0 : o.rateOf, capital: 1e6 });
   let l = lr.equity;
   let b = blend(c, l, o.w, o.freq);
   // 한 해만 볼 때: 이어서 운용한 계좌에서 그해만 잘라 낸다 (전년 말 값을 시작점으로)
@@ -330,7 +341,8 @@ function compute() {
 function render(R) {
   const { o, b, c, l, q, t, u, Y } = R;
   const mb = metrics(b), mc = metrics(c), ml = metrics(l), mq = metrics(q), mt = metrics(t), mu = metrics(u);
-  const wc = Math.round(o.w * 100);
+  const wc = Math.round(o.w * 100), TN = { rsi: `TQQQ RSI ${o.rth} 전환`, loc: 'LOC·TQQQ', solid: '솔리드·TQQQ' }[o.tm];
+  $('lgT').textContent = TN; $('rsiRow').hidden = $('rsiNote').hidden = o.tm !== 'rsi';
   $('headline').textContent = Y ? `${Y}년 ${sgn(mb.final - 1)}, 연중 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}` : `연 ${pct(mb.cagr)}, 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}`;
   $('sub').textContent = `${b[0].d} ~ ${b[b.length - 1].d} · ${{ Y: '연 1회', Q: '분기', M: '월', N: '리밸런싱 없이' }[o.freq]} 리밸런싱 · 수수료 한쪽 ${(o.fee * 100).toFixed(2)}% · 예수금 이자 ${{ hist: '국채 금리', rp: '국채 −0.75%p', '0': '없음' }[o.rate]} · MDD ${mb.mP} → ${mb.mT}`;
   const mm = Y ? monthly(b) : null;
@@ -343,7 +355,7 @@ function render(R) {
   $('wA').textContent = wc + '%'; $('wB').textContent = (100 - wc) + '%';
   $('rangeTxt').textContent = Y ? `${R.runS}부터 이어서 운용한 계좌의 ${Y}년 성과` : `${b[0].d} ~ ${b[b.length - 1].d}`; markRange(); $('ysel').classList.toggle('on', !!Y);
   $('thRet').textContent = Y ? '수익률' : 'CAGR'; $('nowSec').hidden = !!Y; $('yg').classList.toggle('mo', !!Y);
-  const rows = [['반반', mb, 1], ['중심주가·USD', mc], ['LOC·TQQQ', ml], ['QQQ 보유', mq], ['TQQQ 보유', mt], ['USD 보유', mu]];
+  const rows = [['반반', mb, 1], ['중심주가·USD', mc], [TN, ml], ['QQQ 보유', mq], ['TQQQ 보유', mt], ['USD 보유', mu]];
   $('tCmp').tBodies[0].innerHTML = rows.map(([n, m, me]) => `<tr class="${me ? 'me' : ''}"><td>${n}</td><td class="${Y ? (m.final < 1 ? 'neg' : 'pos') : ''}">${Y ? sgn(m.final - 1) : pct(m.cagr)}</td><td class="neg">${pct(m.mdd)}</td><td>${n2(Y ? (m.mdd < 0 ? (m.final - 1) / -m.mdd : null) : m.calmar)}</td><td>${n2(Y ? (m.final - 1) * 100 / m.ui : m.martin)}</td><td class="${!Y && m.worst < 0 ? 'neg' : ''}">${Y ? '–' : sgn(m.worst)}</td><td>${Y ? '–' : `${m.losses} / ${m.nY}`}</td><td>${m.uw.toFixed(1)}년</td></tr>`).join('');
   // 연도별 · 월별
   if (Y) { renderMonths(R, b, c, l, q); } else {
@@ -368,8 +380,11 @@ function render(R) {
   const nb = [
     [`다음 주 ${last ? MK[last.mode] : '–'} 모드`, last ? `${last.last} QQQ 이격도 ${sgn(last.disp)} (중심선 ${last.center.toFixed(1)})` : ''],
     [`중심주가 보유 ${lots.length}건`, lots.length ? lots.map(x => `${MK[x.mode]} ${x.tier}티어 ${x.d}`).join(', ') : '보유 없음 — 다음 매수 대기'],
-    [op ? `LOC ${op.tiers} / ${op.div}티어 보유` : 'LOC 보유 없음', op ? `사이클 시작 ${op.start}` : '3일평균 × 0.995 이하 종가를 기다리는 중'],
   ];
+  const wr = R.lr.weekly, lw = wr ? wr[wr.length - 1] : null;
+  if (o.tm === 'rsi' && lw && lw.rsi != null) nb.push([`TQQQ 다음 주 ${lw.rsi >= o.rth ? '솔리드' : 'LOC'}로 새 사이클`, `${lw.k} 주 QQQ 주간 RSI ${lw.rsi.toFixed(1)} (기준 ${o.rth})`]);
+  if (o.tm !== 'loc') nb.push([op.solid ? `솔리드 보유 · 추가 ${op.solid.adds}회` : '솔리드 보유 없음', op.solid ? `사이클 시작 ${op.solid.start} · 익절가 $${op.solid.tp.toFixed(2)}${op.rsi ? ` · RSI(2) ${op.rsi.buys}회 매수` : ''}` : (op.rsi ? `RSI(2) 엔진 ${op.rsi.buys}회 매수 보유` : '다음 첫 매수 대기')]);
+  if (o.tm !== 'solid') nb.push([op.loc ? `LOC ${op.loc.tiers} / ${op.loc.div}티어 보유` : 'LOC 보유 없음', op.loc ? `사이클 시작 ${op.loc.start}` : '3일평균 × 0.995 이하 종가를 기다리는 중']);
   $('now').innerHTML = nb.map(([a, s]) => `<div><b>${a}</b><span>${s}</span></div>`).join('') + `<p class="note" style="grid-column:1/-1">현재 반반 계좌는 전고점 대비 ${pct(mb.cur)}. 데이터 마지막 날 ${DATA.dates[DATA.dates.length - 1]}.</p>`;
   drawCharts(b, c, l, q, o.w);
 }
@@ -383,7 +398,7 @@ function drawCharts(b, c, l, q, w) {
   const ds = [
     { label: '반반', data: onDates(b, labels), borderColor: c1, borderWidth: 2.4 },
     { label: '중심주가·USD', data: onDates(c.map(x => ({ d: x.d, eq: x.eq / nc })), labels), borderColor: c2, borderWidth: 1.4 },
-    { label: 'LOC·TQQQ', data: onDates(l.map(x => ({ d: x.d, eq: x.eq / nl })), labels), borderColor: c3, borderWidth: 1.4 },
+    { label: { rsi: 'TQQQ RSI 전환', loc: 'LOC·TQQQ', solid: '솔리드·TQQQ' }[$('tm').value], data: onDates(l.map(x => ({ d: x.d, eq: x.eq / nl })), labels), borderColor: c3, borderWidth: 1.4 },
     { label: 'QQQ 보유', data: onDates(q, labels), borderColor: mute, borderWidth: 1.1, borderDash: [3, 4] },
   ].map(d => ({ ...d, pointRadius: 0, tension: 0, fill: false, spanGaps: true }));
   const dd = []; let pk = 0; for (const x of b) { pk = Math.max(pk, x.eq); dd.push({ d: x.d, eq: x.eq / pk - 1 }); }
@@ -417,9 +432,9 @@ document.querySelectorAll('.rb button').forEach(btn => btn.addEventListener('cli
   if (!DATA) return; $('ysel').value = ''; $('start').value = rangeStart(btn.dataset.y); $('end').value = lastDate(); go();
 }));
 const P = {
-  base: { start: '2007-03-01', w: 50, freq: 'Y', fee: 0.07, rate: 'hist', lbase: 7, lbuy: -0.5, lsell: 1.2, lfilt: true, cb: 30, cm: 3, ct: 4, cs: 'dd', ctr: true },
+  base: { start: '2007-03-01', w: 50, freq: 'Y', fee: 0.07, rate: 'hist', tm: 'rsi', rth: 50, rn: 14, lbase: 7, lbuy: -0.5, lsell: 1.2, lfilt: true, cb: 30, cm: 3, ct: 4, cs: 'dd', ctr: true },
 };
-P.notrend = { ...P.base, ctr: false }; P.nofilt = { ...P.base, lfilt: false }; P.long = { ...P.base, start: '2001-08-01' }; P.real = { ...P.base, start: '2010-02-11' };
+P.loc = { ...P.base, tm: 'loc' }; P.solid = { ...P.base, tm: 'solid' }; P.notrend = { ...P.base, ctr: false }; P.nofilt = { ...P.base, lfilt: false }; P.long = { ...P.base, start: '2001-08-01' }; P.real = { ...P.base, start: '2010-02-11' };
 document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener('click', () => {
   const p = P[btn.dataset.p];
   for (const [kk, v] of Object.entries(p)) { const el = $(kk); if (el.type === 'checkbox') el.checked = v; else el.value = v; }
