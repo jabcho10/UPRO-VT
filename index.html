@@ -7,12 +7,12 @@
 <meta name="claude:search" content="두 레버리지 ETF 매매법을 반씩 나눠 운용하는 백테스트 계산기. 중심주가 모드로 매매하는 USD 계좌와 3일 종가평균 LOC로 매매하는 TQQQ 계좌를 섞어 자산 곡선, 낙폭, 연도별 수익률, 칼마와 마틴 지수를 보여 준다. 왼쪽 패널에서 기간, 비중, 리밸런싱, 수수료, 예수금 이자, 각 매매법의 파라미터를 바꾸면 브라우저에서 다시 계산한다. 깔끔한 카드형 대시보드 모양이다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0b0c0f);--card:light-dark(#fff,#15171c);--ink:light-dark(#0f1115,#eceef2);--mute:light-dark(#6b7280,#8b93a1);--line:light-dark(#e6e8ec,#23262d);--soft:light-dark(#f1f2f5,#1c1f25);--c1:light-dark(#2f6bff,#5b8cff);--c2:light-dark(#f2662c,#ff7a45);--c3:light-dark(#14a37f,#2fc79c);--neg:light-dark(#e5484d,#ff6369);--pos:light-dark(#0f1115,#eceef2);--r:14px}
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0b0c0f);--card:light-dark(#fff,#15171c);--ink:light-dark(#0f1115,#eceef2);--mute:light-dark(#6b7280,#8b93a1);--line:light-dark(#e6e8ec,#23262d);--soft:light-dark(#f1f2f5,#1c1f25);--c1:light-dark(#2f6bff,#5b8cff);--c2:light-dark(#f2662c,#ff7a45);--c3:light-dark(#7c5cf0,#a08bff);--neg:light-dark(#e5484d,#ff6369);--pos:light-dark(#12a150,#3ddc84);--r:14px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;overflow-x:clip;font-feature-settings:"tnum"}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
-.neg{color:var(--neg)}
+.neg{color:var(--neg)}.pos{color:var(--pos)}
 pre,.scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
@@ -68,7 +68,6 @@ input[type=range]{padding:0;border:0;min-height:30px;accent-color:var(--c1)}
     <button data-p="base">기본</button>
     <button data-p="notrend">추세 점수 끔</button>
     <button data-p="nofilt">20분할 끔</button>
-    <button data-p="long">2001년부터</button>
     <button data-p="real">실제 TQQQ만</button>
   </div>
   <div class="grp"><h3>기간</h3>
@@ -103,6 +102,13 @@ input[type=range]{padding:0;border:0;min-height:30px;accent-color:var(--c1)}
 <main>
 <style>
 main{display:grid;gap:20px}
+.range{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:-6px}
+.range .rl{font-size:13px;font-weight:600;color:var(--mute)}
+.rb{display:inline-flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px}
+.rb button{font:600 14px/1 inherit;font-family:inherit;color:var(--mute);background:none;border:0;border-radius:9px;padding:10px 14px;min-height:38px;cursor:pointer}
+.rb button:hover{color:var(--ink);background:var(--soft)}
+.rb button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.range .rd{font-size:13px;color:var(--mute)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
 .kpis div:first-child{background:var(--c1);border-color:var(--c1);color:#fff}
@@ -122,6 +128,11 @@ main{display:grid;gap:20px}
 .ddbox{position:relative;height:120px;margin-top:4px}
 .dl{font-size:12px;color:var(--mute);margin:10px 0 0}
 </style>
+<div class="range" id="range">
+  <span class="rl">기간</span>
+  <div class="rb"><button data-y="1">1년</button><button data-y="3">3년</button><button data-y="5">5년</button><button data-y="10">10년</button><button data-y="2007">2007~</button><button data-y="2001">전체 (2001~)</button></div>
+  <span class="rd" id="rangeTxt"></span>
+</div>
 <div class="kpis" id="kpis">
   <div><b>–</b><span>연 수익률 (CAGR)</span></div><div><b>–</b><span>최대 낙폭</span></div>
   <div><b>–</b><span>칼마</span></div><div><b>–</b><span>마틴</span></div>
@@ -168,18 +179,23 @@ tr.me td:first-child{border-radius:8px 0 0 8px}tr.me td:last-child{border-radius
 </section>
 
 <style>
-.yr td.bar{width:30%;padding-inline:6px}
-.yr .bw{display:flex;align-items:center;height:16px}
-.yr .half{flex:1;display:flex;height:10px}
-.yr .half.l{justify-content:flex-end;border-right:1px solid var(--line)}
-.yr .b{height:10px;background:var(--c1);border-radius:0 4px 4px 0}
-.yr .b.n{background:var(--neg);border-radius:4px 0 0 4px}
-@media(max-width:600px){.yr td.bar{display:none}}
+.yg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.yt{border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
+.yt .y{font-size:13px;color:var(--mute);font-weight:600}
+.yt .r{font-size:26px;font-weight:750;letter-spacing:-.02em;line-height:1.2;margin:2px 0 4px}
+.yt .m{font-size:13px;font-weight:600;color:var(--neg)}
+.yt .s{display:grid;grid-template-columns:auto 1fr;gap:0 8px;font-size:12px;color:var(--mute);margin-top:6px;line-height:1.5}.yt .s span{opacity:.75}
+.yt.up{background:color-mix(in srgb,var(--pos) var(--a),var(--card));border-color:color-mix(in srgb,var(--pos) 30%,var(--line))}
+.yt.dn{background:color-mix(in srgb,var(--neg) var(--a),var(--card));border-color:color-mix(in srgb,var(--neg) 35%,var(--line))}
+.yt.up .r{color:var(--pos)}.yt.dn .r{color:var(--neg)}
+.ysum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin:0 0 12px}
+.ysum b{color:var(--ink)}
 </style>
-<section class="card panel yr">
-  <div class="ph"><h2>연도별</h2></div>
-  <div class="scroll"><table id="tYr" class="stack"><thead><tr><th>연도</th><th>반반</th><th>연중 MDD</th><th>칼마</th><th>중심·USD</th><th>LOC·TQQQ</th><th>QQQ</th><th class="bar"></th></tr></thead><tbody></tbody></table></div>
-  <p class="note">연중 MDD는 전년 말 자산을 시작점으로 그해 안에서 잰 최대 낙폭. 첫해와 마지막 해는 일부 기간.</p>
+<section class="card panel">
+  <div class="ph"><h2>연도별 수익률 · 연중 MDD</h2></div>
+  <div class="ysum" id="ysum"></div>
+  <div class="yg" id="yg"></div>
+  <p class="note">연중 MDD는 전년 말 자산을 시작점으로 그해 안에서 잰 최대 낙폭. * 표시는 일부 기간. 15거래일이 안 되는 자투리 해는 뺐다. 칸 아래 작은 글씨는 같은 해 각 계좌와 QQQ 수익률.</p>
 </section>
 
 <style>
@@ -290,16 +306,23 @@ function render(R) {
     [`${mb.losses} / ${mb.nY}`, '손실 난 해'], [(mb.final >= 100 ? mb.final.toFixed(0) : mb.final.toFixed(1)) + '배', '최종 배수']];
   $('kpis').innerHTML = k.map(([v, s], i) => `<div><b class="${i === 1 ? 'neg' : ''}">${v}</b><span>${s}</span></div>`).join('');
   $('wA').textContent = wc + '%'; $('wB').textContent = (100 - wc) + '%';
+  $('rangeTxt').textContent = `${b[0].d} ~ ${b[b.length - 1].d}`; markRange();
   const rows = [['반반', mb, 1], ['중심주가·USD', mc], ['LOC·TQQQ', ml], ['QQQ 보유', mq], ['TQQQ 보유', mt], ['USD 보유', mu]];
   $('tCmp').tBodies[0].innerHTML = rows.map(([n, m, me]) => `<tr class="${me ? 'me' : ''}"><td>${n}</td><td>${pct(m.cagr)}</td><td class="neg">${pct(m.mdd)}</td><td>${n2(m.calmar)}</td><td>${n2(m.martin)}</td><td class="${m.worst < 0 ? 'neg' : ''}">${sgn(m.worst)}</td><td>${m.losses} / ${m.nY}</td><td>${m.uw.toFixed(1)}년</td></tr>`).join('');
   // 연도별
   const yb = yearly(b), yc = new Map(yearly(c).map(x => [x.y, x.ret])), yl = new Map(yearly(l).map(x => [x.y, x.ret])), yq = new Map(yearly(q).map(x => [x.y, x.ret]));
+  const nd = {}; for (const x of b) { const y = +x.d.slice(0, 4); nd[y] = (nd[y] || 0) + 1; }
+  const ybAll = yb; yb.splice(0, yb.length, ...ybAll.filter(y => nd[y.y] >= 15 || ybAll.length === 1));
   const mx = Math.max(.01, ...yb.map(y => Math.abs(y.ret)));
-  $('tYr').tBodies[0].innerHTML = yb.map(y => {
-    const w = Math.abs(y.ret) / mx * 100, bar = y.ret >= 0 ? `<div class="half l"></div><div class="half"><div class="b" style="width:${w}%"></div></div>` : `<div class="half l"><div class="b n" style="width:${w}%"></div></div><div class="half"></div>`;
-    const f = v => v == null ? '–' : `<span class="${v < 0 ? 'neg' : ''}">${sgn(v)}</span>`;
-    return `<tr><td>${y.y}</td><td><b>${f(y.ret)}</b></td><td class="neg">${pct(y.mdd)}</td><td>${y.mdd < 0 ? n2(y.ret / -y.mdd) : '–'}</td><td>${f(yc.get(y.y))}</td><td>${f(yl.get(y.y))}</td><td>${f(yq.get(y.y))}</td><td class="bar"><div class="bw">${bar}</div></td></tr>`;
+  const s0 = b[0].d, s1 = b[b.length - 1].d;
+  $('yg').innerHTML = yb.map(y => {
+    const up = y.ret >= 0, a = (6 + Math.min(1, Math.abs(y.ret) / mx) * 22).toFixed(0) + '%';
+    const part = (s0 > `${y.y}-01-05` || s1 < `${y.y}-12-24`) ? '*' : '';
+    const f = v => v == null ? '–' : sgn(v, 0);
+    return `<div class="yt ${up ? 'up' : 'dn'}" style="--a:${a}"><div class="y">${y.y}${part}</div><div class="r">${sgn(y.ret)}</div><div class="m">MDD ${pct(y.mdd)}</div><div class="s"><span>USD</span>${f(yc.get(y.y))}<span>TQQQ</span>${f(yl.get(y.y))}<span>QQQ</span>${f(yq.get(y.y))}</div></div>`;
   }).join('');
+  const pos = yb.filter(y => y.ret >= 0).length, best = yb.reduce((p, y) => y.ret > p.ret ? y : p), worstY = yb.reduce((p, y) => y.ret < p.ret ? y : p), dmin = yb.reduce((p, y) => y.mdd < p.mdd ? y : p);
+  $('ysum').innerHTML = `<span>플러스 <b class="pos">${pos}</b> / ${yb.length}년</span><span>최고 <b class="pos">${best.y} ${sgn(best.ret)}</b></span><span>최저 <b class="${worstY.ret < 0 ? 'neg' : ''}">${worstY.y} ${sgn(worstY.ret)}</b></span><span>연중 MDD 최악 <b class="neg">${dmin.y} ${pct(dmin.mdd)}</b></span>`;
   // 지금 상태
   const wk = R.cr.cfg && DATA.PC._wm ? DATA.PC._wm.weeks : null, last = wk ? wk[wk.length - 1] : null;
   const MK = CP.MODE_KO, lots = R.cr.lots, op = R.lr.open;
@@ -343,6 +366,17 @@ function go() { clearTimeout(tmr); $('busy').textContent = '계산 중…'; tmr 
 
 document.getElementById('w').addEventListener('input', () => { const v = +document.getElementById('w').value; document.getElementById('wA').textContent = v + '%'; document.getElementById('wB').textContent = (100 - v) + '%'; });
 if (matchMedia('(max-width:980px)').matches) document.getElementById('panel').open = false;
+function lastDate() { return DATA.dates[DATA.dates.length - 1]; }
+function rangeStart(y) {
+  if (y === '2007') return '2007-03-01'; if (y === '2001') return '2001-08-01';
+  const d = new Date(lastDate() + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() - +y); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10);
+}
+function markRange() {
+  document.querySelectorAll('.rb button').forEach(x => x.setAttribute('aria-pressed', String(DATA && $('end').value === lastDate() && $('start').value === rangeStart(x.dataset.y))));
+}
+document.querySelectorAll('.rb button').forEach(btn => btn.addEventListener('click', () => {
+  if (!DATA) return; $('start').value = rangeStart(btn.dataset.y); $('end').value = lastDate(); go();
+}));
 const P = {
   base: { start: '2007-03-01', w: 50, freq: 'Y', fee: 0.07, rate: 'hist', lbase: 7, lbuy: -0.5, lsell: 1.2, lfilt: true, cb: 30, cm: 3, ct: 4, cs: 'dd', ctr: true },
 };
