@@ -20,7 +20,7 @@ export const VARIANTS = {
 };
 // 연평균 미국 3개월 국채 금리 근사 (현금 RP 이자 대용). 2025~2026은 추정치
 // 계좌 낙폭 비례 투입 비중: 전고점이면 100%, 낙폭 1%p마다 2%p 줄이고 40% 아래로는 내리지 않는다
-export const ddScale = dd => Math.max(0.4, 1 + 2 * dd);
+export const ddScale = (dd, mul = 1) => mul * Math.max(0.4, 1 + 2 * dd);
 export const HIST_RATE = { 2001: .034, 2002: .016, 2003: .010, 2004: .014, 2005: .032, 2006: .047, 2007: .044, 2008: .014, 2009: .0015, 2010: .0014, 2011: .0005, 2012: .0009, 2013: .0006, 2014: .0003,
   2015: .0005, 2016: .0032, 2017: .0093, 2018: .0194, 2019: .0206, 2020: .0036, 2021: .0005, 2022: .0202, 2023: .0507,
   2024: .0497, 2025: .041, 2026: .036 };
@@ -105,7 +105,7 @@ export function run(P, opt = {}) {
     const k = multiplier(mode, s, cfg.trend);
     if (lots.length < 7 && k > 0) {
       const tier = lots.length + 1, p = TIERS[mode];
-      const sc = scaleRule ? scaleRule({ mode, t, usd, eq: lastEq, peak: peakEq, s }) : scale === 'dd' ? ddScale(lastEq / peakEq - 1) : scale;
+      const sc = scaleRule ? scaleRule({ mode, t, usd, eq: lastEq, peak: peakEq, s }) : scale === 'dd' ? ddScale(lastEq / peakEq - 1, cfg.scaleMul ?? 1) : scale;
       const B = Math.min(orderSeed * sc * p.w[tier - 1] * k, cash);
       let L = usd[t - 1] * (1 + p.buy[tier - 1]);
       let skip = false;
@@ -238,7 +238,7 @@ export function nextOrder(P, res) {
   const tier = lots.length + 1, p = TIERS[mode];
   if (NO_BUY_ON_MOC[mode] && lots.some(l => l.exp === tN)) { out.reason = '천장 모드: 오늘 청산 기한인 보유분이 있어 매수 안 함'; return out; }
   const dd = lastE.eq / Math.max(...res.equity.map(e => e.eq), res.capital) - 1;
-  const sc = res.cfg.scale === 'dd' ? ddScale(dd) : res.cfg.scale;
+  const sc = res.cfg.scale === 'dd' ? ddScale(dd, res.cfg.scaleMul ?? 1) : res.cfg.scale;
   out.dd = dd; out.scale = sc;
   const B = Math.min(seed * sc * p.w[tier - 1] * k, cash);
   const base = usd[tN - 1] * (1 + p.buy[tier - 1]);
