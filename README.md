@@ -20,8 +20,8 @@
 | `loc.js` | LOC 엔진 (loc-v2 엔진 + 예수금 이자) |
 | `blend.js` | 두 계좌 혼합, CAGR·MDD·칼마·마틴 |
 | `data/prices.csv` | `date,tqqq,usd,qqq` 일별 종가. TQQQ 2010-02 이전, USD 2007-02 이전은 합성. QQQ는 배당 조정(2025-06 이후 무조정) |
-| `scripts/update_prices.py` | Yahoo 종가를 이어 붙임 |
-| `.github/workflows/prices.yml` | 평일 장 마감 뒤 자동 갱신 |
+| `scripts/update_prices.py` | 여러 출처(Yahoo·Nasdaq·tqqq-solid·Google·CNBC, 키가 있으면 Alpha Vantage)를 교차 확인해 종가를 이어 붙임. 결과는 `data/meta.json` |
+| `.github/workflows/prices.yml` | 미국 장 마감 뒤부터 한국 18시까지 20분마다, 이후 1시간마다 자동 갱신 |
 
 ## 기준 결과 (2007-03 ~ 2026-12-18, 수수료 0.07%, 국채 금리 이자)
 

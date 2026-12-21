@@ -2,9 +2,12 @@ name: 시세 갱신
 
 on:
   schedule:
-    # 미국 장 마감(20~21시 UTC) 뒤, 정각을 피해 몇 번 시도한다
-    - cron: '17,47 21-23 * * 1-5'
-    - cron: '17 1-9/2 * * 2-6'
+    # GitHub 예약 실행은 자주 빠지거나 몇 시간씩 밀린다. 그래서 미국 장 마감 뒤부터 한국 18:00(09:00 UTC)까지
+    # 20분마다 걸어 둔다. 붐비는 정각·30분과 tqqq-solid(:07/:27/:47)를 피해 :12/:32/:52.
+    # 장 마감: 16:00 ET = 20:00 UTC(서머타임) / 21:00 UTC(겨울). 장중에 돌면 스크립트가 오늘 봉을 버리므로 안전하다.
+    - cron: '12,32,52 20-23 * * 1-5'   # 미국 장 마감 → 한국 08:59
+    - cron: '12,32,52 0-8 * * 2-6'     # 한국 09:00 → 17:59
+    - cron: '22 9-19 * * 2-6'          # 한국 18:22 이후 1시간마다 (놓친 날 보충)
   workflow_dispatch:
 
 permissions:
@@ -23,14 +26,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install yfinance
+      - run: pip install yfinance pandas requests
       - run: python scripts/update_prices.py
+        env:
+          ALPHAVANTAGE_KEY: ${{ secrets.ALPHAVANTAGE_KEY }}   # 선택: 저장소 Secrets에 넣으면 출처로 추가됨
       - name: 바뀌었으면 커밋
+        if: ${{ !cancelled() }}
         run: |
           if git diff --quiet data/prices.csv; then echo "변경 없음"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data/prices.csv
+          git add data/prices.csv data/meta.json
           git commit -m "시세 갱신 $(tail -1 data/prices.csv | cut -d, -f1)"
-          git pull --rebase origin main || true
+          git pull --rebase -X theirs origin main || true
           git push
