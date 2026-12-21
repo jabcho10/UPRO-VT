@@ -9,6 +9,9 @@ on:
     - cron: '12,32,52 0-8 * * 2-6'     # 한국 09:00 → 17:59
     - cron: '22 9-19 * * 2-6'          # 한국 18:22 이후 1시간마다 (놓친 날 보충)
   workflow_dispatch:
+  push:                              # 갱신 스크립트를 고치면 바로 한 번 돌려 출처를 점검
+    branches: [main]
+    paths: ['scripts/update_prices.py', '.github/workflows/prices.yml']
 
 permissions:
   contents: write
