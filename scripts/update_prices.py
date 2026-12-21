@@ -272,11 +272,17 @@ def update(cur, order, log=print):
             if not have:
                 break
             p, base = have[0]
+            ok_n = []
             for n, v in have[1:]:
-                if abs(v / base - 1) > CROSS_TOL:
+                if abs(v / base - 1) <= CROSS_TOL:
+                    ok_n.append(n)
+                elif n in LATEST_ONLY and p not in LATEST_ONLY:
+                    # 하루치 시세(마지막 체결가·시간외)가 여러 날 출처의 공식 종가와 다른 것은 실패로 보지 않는다
+                    log(f'  {d.date()} {TICKERS[c]} {NAMES[n]} {v} 무시 (기준 {NAMES[p]} {base})')
+                else:
                     raise RuntimeError(f'{d.date()} {TICKERS[c]} 출처 불일치: {NAMES[p]} {base} vs {NAMES[n]} {v}')
             row[c] = round(base, 4)
-            used.add(p); checked.update(n for n, _ in have[1:])
+            used.add(p); checked.update(ok_n)
             if p not in LATEST_ONLY:
                 latest_only = False
         if len(row) < len(TICKERS):
