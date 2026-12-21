@@ -29,7 +29,7 @@ pre,.scroll{overflow-x:auto}
 .top p{margin:0;color:var(--mute);font-size:14px}
 </style>
 <div class="top">
-  <div class="eyebrow"><i></i>중심주가·USD + LOC·TQQQ 두 계좌 혼합</div>
+  <div class="eyebrow"><i></i>중심주가·USD + TQQQ 두 계좌 혼합</div>
   <h1 id="headline">반반 운용 백테스트</h1>
   <p id="sub">데이터를 불러오는 중…</p>
 </div>
@@ -118,6 +118,7 @@ main{display:grid;gap:20px}
 .rb button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .range .rd{font-size:13px;color:var(--mute)}
 #ysel{width:auto;min-width:130px;margin:0;font-weight:600;border-radius:12px;min-height:46px}
+#rthQ{width:auto;min-width:130px;margin:0;font-weight:600;border-radius:12px;min-height:46px}
 #ysel.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
@@ -143,6 +144,12 @@ main{display:grid;gap:20px}
   <div class="rb"><button data-y="1">1년</button><button data-y="3">3년</button><button data-y="5">5년</button><button data-y="10">10년</button><button data-y="2007">2007~</button><button data-y="2001">전체 (2001~)</button></div>
   <select id="ysel" aria-label="한 해만 보기"><option value="">연도 선택</option></select>
   <span class="rd" id="rangeTxt"></span>
+</div>
+<div class="range" id="tmBar">
+  <span class="rl">TQQQ 계좌</span>
+  <div class="rb" id="tmSw" role="group" aria-label="TQQQ 계좌 방식"><button data-tm="rsi">RSI 전환</button><button data-tm="loc">LOC만</button><button data-tm="solid">솔리드만</button></div>
+  <select id="rthQ" aria-label="RSI 기준"><option value="40">RSI 40</option><option value="45">RSI 45</option><option value="50" selected>RSI 50 (권장)</option><option value="55">RSI 55</option><option value="60">RSI 60</option></select>
+  <span class="rd" id="tmTxt"></span>
 </div>
 <div class="kpis" id="kpis">
   <div><b>–</b><span>연 수익률 (CAGR)</span></div><div><b>–</b><span>최대 낙폭</span></div>
@@ -342,7 +349,7 @@ function render(R) {
   const { o, b, c, l, q, t, u, Y } = R;
   const mb = metrics(b), mc = metrics(c), ml = metrics(l), mq = metrics(q), mt = metrics(t), mu = metrics(u);
   const wc = Math.round(o.w * 100), TN = { rsi: `TQQQ RSI ${o.rth} 전환`, loc: 'LOC·TQQQ', solid: '솔리드·TQQQ' }[o.tm];
-  $('lgT').textContent = TN; $('rsiRow').hidden = $('rsiNote').hidden = o.tm !== 'rsi';
+  $('lgT').textContent = TN; syncTm(o); $('rsiRow').hidden = $('rsiNote').hidden = o.tm !== 'rsi';
   $('headline').textContent = Y ? `${Y}년 ${sgn(mb.final - 1)}, 연중 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}` : `연 ${pct(mb.cagr)}, 최대 낙폭 ${pct(mb.mdd)} — USD ${wc} : TQQQ ${100 - wc}`;
   $('sub').textContent = `${b[0].d} ~ ${b[b.length - 1].d} · ${{ Y: '연 1회', Q: '분기', M: '월', N: '리밸런싱 없이' }[o.freq]} 리밸런싱 · 수수료 한쪽 ${(o.fee * 100).toFixed(2)}% · 예수금 이자 ${{ hist: '국채 금리', rp: '국채 −0.75%p', '0': '없음' }[o.rate]} · MDD ${mb.mP} → ${mb.mT}`;
   const mm = Y ? monthly(b) : null;
@@ -415,6 +422,12 @@ function drawCharts(b, c, l, q, w) {
       scales: { x: { ...xs, display: false }, y: { max: 0, border, ticks: { ...tick, maxTicksLimit: 3, callback: v => pct(v, 0) }, grid } } } });
 }
 
+function syncTm(o) {
+  document.querySelectorAll('#tmSw button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tm === o.tm)));
+  const q = $('rthQ'); if (![...q.options].some(x => +x.value === o.rth)) q.insertAdjacentHTML('beforeend', `<option value="${o.rth}">RSI ${o.rth}</option>`);
+  q.value = String(o.rth); q.style.display = o.tm === 'rsi' ? '' : 'none';
+  $('tmTxt').textContent = o.tm === 'rsi' ? `QQQ 주간 RSI ≥ ${o.rth}면 솔리드, 미만이면 LOC로 새 사이클` : o.tm === 'loc' ? '3일 종가평균 LOC만 사용' : '솔리드 v2만 사용';
+}
 let tmr = null;
 function go() { clearTimeout(tmr); $('busy').textContent = '계산 중…'; tmr = setTimeout(() => { try { render(compute()); $('busy').textContent = ''; } catch (err) { $('busy').textContent = '계산 오류: ' + err.message; } }, 60); }
 
@@ -426,9 +439,9 @@ function rangeStart(y) {
   const d = new Date(lastDate() + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() - +y); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10);
 }
 function markRange() {
-  document.querySelectorAll('.rb button').forEach(x => x.setAttribute('aria-pressed', String(DATA && !$('ysel').value && $('end').value === lastDate() && $('start').value === rangeStart(x.dataset.y))));
+  document.querySelectorAll('#range .rb button').forEach(x => x.setAttribute('aria-pressed', String(DATA && !$('ysel').value && $('end').value === lastDate() && $('start').value === rangeStart(x.dataset.y))));
 }
-document.querySelectorAll('.rb button').forEach(btn => btn.addEventListener('click', () => {
+document.querySelectorAll('#range .rb button').forEach(btn => btn.addEventListener('click', () => {
   if (!DATA) return; $('ysel').value = ''; $('start').value = rangeStart(btn.dataset.y); $('end').value = lastDate(); go();
 }));
 const P = {
@@ -445,6 +458,8 @@ document.querySelectorAll('input,select').forEach(el => el.addEventListener('cha
 $('axLog').addEventListener('click', () => { logAxis = true; $('axLog').setAttribute('aria-pressed', 'true'); $('axLin').setAttribute('aria-pressed', 'false'); go(); });
 $('axLin').addEventListener('click', () => { logAxis = false; $('axLin').setAttribute('aria-pressed', 'true'); $('axLog').setAttribute('aria-pressed', 'false'); go(); });
 
+document.querySelectorAll('#tmSw button').forEach(btn => btn.addEventListener('click', () => { $('tm').value = btn.dataset.tm; go(); }));
+$('rthQ').addEventListener('change', () => { $('rth').value = $('rthQ').value; });
 load().then(go).catch(err => { $('sub').textContent = '데이터를 불러오지 못했다: ' + err.message; });
 }
 </script>
